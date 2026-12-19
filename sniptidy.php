@@ -2,7 +2,7 @@
 /**
  * Plugin Name: SnipTidy
  * Description: Manage drafts and publish validated CSS and footer content.
- * Version: 0.1.0-alpha.5
+ * Version: 0.1.0-alpha.6
  * Requires at least: 6.8
  * Requires PHP: 8.2
  * License: GPL-2.0-or-later
@@ -28,6 +28,7 @@ register_activation_hook(
 	}
 );
 
+require_once __DIR__ . '/src/Placement.php';
 require_once __DIR__ . '/src/Runtime.php';
 add_action( 'wp_enqueue_scripts', array( Runtime::class, 'load' ) );
 register_deactivation_hook( __FILE__, static function () {

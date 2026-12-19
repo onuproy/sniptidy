@@ -238,7 +238,7 @@
 		buttons();
 		messages.textContent = snipTidy.dirty;
 	};
-	form.addEventListener('input', event => { if (event.target === area || event.target === fields.title || event.target === fields.language) changed(); });
+	form.addEventListener('input', event => { if (event.target.closest(".st-placement") || event.target === area || event.target === fields.title || event.target === fields.language) changed(); });
 	window.addEventListener('beforeunload', event => {
 		if (!dirty && !busy) return;
 		event.preventDefault();
@@ -248,9 +248,33 @@
 		editor.on('change', changed);
 		fields.language.onchange = () => editor.setOption('mode', snipTidy.types[fields.language.value]);
 	}
+	function placement(values) {
+		const css = fields.language.value === 'css';
+		const select = fields.position;
+		if (values) {
+			select.value = values.position || (css ? 'head' : 'footer');
+			fields.target.value = values.target || 'all';
+			fields.device.value = values.device || 'all';
+			fields.page_id.value = values.page_id || '';
+		}
+		select.querySelector('[value=head]').hidden = !css;
+		select.querySelector('[value=body]').hidden = css;
+		if (select.selectedOptions[0]?.hidden) select.value = css ? 'head' : 'footer';
+		const supported = ['css','html','text'].includes(fields.language.value);
+		if (!supported) fields.target.value = 'all';
+		const single = fields.target.value === 'single';
+		fields.page_id.parentElement.hidden = !single;
+		fields.page_id.required = single;
+		if (!single) fields.page_id.value = '';
+		form.querySelector('.st-placement').hidden = !supported;
+	}
+	placement();
+	form.addEventListener('change', event => {
+		if (event.target === fields.language || event.target === fields.target) placement();
+	});
 	const request = async (revision) => {
 		offer.replaceChildren();
-		if (busy || (revision && dirty && !window.confirm(snipTidy.confirm))) return;
+		if (form.inert || form.querySelector('section').inert || busy || (revision && dirty && !await window.snipTidyConfirm(snipTidy.confirm))) return;
 		const data = new URLSearchParams(new FormData(form));
 		data.set('action', revision ? 'sniptidy_restore' : 'sniptidy_save');
 		data.set('source', editor ? editor.getValue() : fields.source.value);
@@ -274,6 +298,7 @@
 			fields.title.value = item.title;
 			if (revision) {
 				fields.language.value = item.language;
+				placement(item.placement);
 				fields.source.value = item.source;
 				remember();
 				schedule();
@@ -317,6 +342,7 @@
 	window.snipTidyDraft = {
 		read: () => ({
 			id: Number(fields.id.value), version: Number(fields.version.value),
+			position: fields.position.value, device: fields.device.value, target: fields.target.value, page_id: fields.page_id.value,
 			title: fields.title.value, language: fields.language.value, source: source()
 		}),
 		apply: (copy, asCopy) => {
@@ -331,6 +357,7 @@
 			}
 			fields.title.value = copy.title;
 			fields.language.value = copy.language;
+			placement(copy);
 			area.value = copy.source;
 			if (editor) {
 				editor.setOption('mode', snipTidy.types[copy.language]);

@@ -2,7 +2,7 @@
 
 A free, open-source WordPress code snippet manager in development.
 
-## Alpha 3 — draft recovery and explicit publication
+## Alpha 6 — live switches and placement
 
 On a disposable single-site WordPress installation, activate SnipTidy and open **SnipTidy** in wp-admin. Administrators with both manage_options and edit_plugins can save PHP, CSS, JavaScript, HTML, XML and plain text drafts. Pick an earlier revision to restore it as a new draft. An outdated save is rejected so another editor’s changes are not silently overwritten.
 
@@ -10,9 +10,10 @@ On a disposable single-site WordPress installation, activate SnipTidy and open *
 
 ## Publication and recovery
 
-- Activate explicitly after saving. A new draft leaves the active revision untouched. Publication rechecks the saved revision server-side. Deactivate stops output. Archive and Trash also stop output and retain history. Restore returns an inactive snippet.
-- CSS applies sitewide on public pages. Try `p { color: #125e56; }`. Only simple tag, class, ID and descendant selectors with a small set of formatting properties are supported. No external URLs or at-rules. See src/Runtime.php for the exact grammar.
-- Text is escaped. Footer HTML supports only strong, em, b, i, span, code, small, p and br with no attributes. The theme must run wp_footer. PHP, JS and XML remain draft-only.
+- In All Snippets or the editor, switch on after saving. Use Publish draft to replace a revision that is already live. A new draft leaves the active revision untouched. Publication rechecks the saved revision server-side. Deactivate stops output. Archive and Trash also stop output and retain history. Restore returns an inactive snippet.
+- CSS defaults to the header with optional footer output. Try `p { color: #125e56; }`. Only simple tag, class, ID and descendant selectors with a small set of formatting properties are supported. No external URLs or at-rules. See src/Runtime.php for the exact grammar.
+- Text is escaped. Body-start or footer HTML supports only strong, em, b, i, span, code, small, p and br with no attributes. The theme needs wp_head and the selected wp_body_open or wp_footer hook. PHP, JS and XML remain draft-only.
+- Placement belongs to each revision. Choose all public pages, the front page or a single post or page ID. Mobile and desktop use CSS media queries at 768px. Hidden HTML remains in the page source. These settings do not control access.
 - **Emergency stop** on the WordPress Dashboard or SnipTidy screen suspends all output. Use Deactivate on the affected record before resuming. Plugin deactivation also enables safe mode. A host can force it with `define( 'SNIPTIDY_SAFE_MODE', true );` in wp-config.php. Clear external full-page caches separately. Emergency stop affects subsequent uncached requests and does not undo changes made outside the plugin.
  Keep backups. Deactivating or deleting the plugin retains its seven per-site tables and schema option. Do not store secrets in drafts.
 

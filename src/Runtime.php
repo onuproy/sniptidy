@@ -104,41 +104,54 @@ final class Runtime {
 		global $wpdb;
 		$rows = $wpdb->get_results(
 			$wpdb->prepare(
-				"SELECT r.id, r.language, r.source FROM %i s INNER JOIN %i r ON r.id=s.active_id AND r.snippet_id=s.id
+				"SELECT r.id, r.language, r.source, r.settings_json FROM %i s INNER JOIN %i r ON r.id=s.active_id AND r.snippet_id=s.id
 				WHERE s.status='active' ORDER BY s.id",
 				$wpdb->prefix . 'sniptidy_snippets', $wpdb->prefix . 'sniptidy_revisions'
 			)
 		);
-		$footer = array();
+		$media = array( 'mobile' => '(max-width: 767px)', 'desktop' => '(min-width: 768px)' );
 		foreach ( $rows ?: array() as $row ) {
-			if ( true !== self::validate( $row->language, $row->source ) ) {
+			$settings = json_decode( $row->settings_json, true );
+			$rules = is_array( $settings ) ? Placement::parse( $settings, $row->language ) : null;
+			if ( ! $rules || ! Placement::matches( $rules ) || true !== self::validate( $row->language, $row->source ) ) {
 				continue;
 			}
+			$handle = 'sniptidy-' . (int) $row->id;
+			$query = $media[ $rules['device'] ] ?? '';
 			if ( 'css' === $row->language ) {
-				$handle = 'sniptidy-' . (int) $row->id;
+				$css = $query ? '@media ' . $query . ' {' . $row->source . '}' : $row->source;
+				wp_register_style( $handle, false, array(), null );
+				wp_add_inline_style( $handle, $css );
+				if ( 'head' === $rules['position'] ) {
+					wp_enqueue_style( $handle );
+				} else {
+					add_action( 'wp_footer', static function () use ( $handle ) {
+						if ( ! self::emergency() ) {
+							wp_print_styles( array( $handle ) );
+						}
+					} );
+				}
+				continue;
+			}
+			if ( $query ) {
+				$hide = 'mobile' === $rules['device'] ? $media['desktop'] : $media['mobile'];
 				wp_register_style( $handle, false, array(), null );
 				wp_enqueue_style( $handle );
-				wp_add_inline_style( $handle, $row->source );
-			} else {
-				$footer[] = $row;
+				wp_add_inline_style( $handle, '@media ' . $hide . ' {#' . $handle . '{display:none!important}}' );
 			}
-		}
-		if ( $footer ) {
 			add_action(
-				'wp_footer',
-				static function () use ( $footer ) {
+				'body' === $rules['position'] ? 'wp_body_open' : 'wp_footer',
+				static function () use ( $row, $handle ) {
 					if ( self::emergency() ) {
 						return;
 					}
-					foreach ( $footer as $row ) {
-						echo '<div class="sniptidy-output">';
-						if ( 'text' === $row->language ) {
-							echo esc_html( $row->source );
-						} else {
-							echo wp_kses( $row->source, array_fill_keys( array( 'br','strong','em','b','i','span','code','small','p' ), array() ) );
-						}
-						echo '</div>';
+					echo '<div class="sniptidy-output" id="' . esc_attr( $handle ) . '">';
+					if ( 'text' === $row->language ) {
+						echo esc_html( $row->source );
+					} else {
+						echo wp_kses( $row->source, array_fill_keys( array( 'br','strong','em','b','i','span','code','small','p' ), array() ) );
 					}
+					echo '</div>';
 				}
 			);
 		}

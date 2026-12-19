@@ -15,6 +15,15 @@ final class Admin {
 	);
 
 	public static function register(): void {
+		add_action( 'wp_ajax_sniptidy_library', static function () {
+			check_ajax_referer( 'sniptidy_draft', 'nonce' );
+			if ( ! self::allowed() ) {
+				wp_send_json_error( null, 403 );
+			}
+			ob_start();
+			Library::render();
+			wp_send_json_success( ob_get_clean() );
+		} );
 		add_action( 'admin_menu', array( self::class, 'menu' ) );
 		add_action( 'wp_ajax_sniptidy_save', array( self::class, 'save' ) );
 		add_action( 'wp_ajax_sniptidy_restore', array( self::class, 'restore' ) );
@@ -27,16 +36,22 @@ final class Admin {
 	public static function menu(): void {
 		if ( self::allowed() ) {
 			$hook = add_menu_page( 'SnipTidy', 'SnipTidy', 'manage_options', 'sniptidy', array( self::class, 'render' ), 'dashicons-editor-code' );
+			add_submenu_page( 'sniptidy', 'SnipTidy', __( 'All Snippets', 'sniptidy' ), 'manage_options', 'sniptidy' );
+			add_submenu_page( 'sniptidy', 'SnipTidy', __( 'Add New', 'sniptidy' ), 'manage_options', 'admin.php?page=sniptidy&new=1' );
 			add_action( 'admin_enqueue_scripts', static function ( $screen ) use ( $hook ) {
 				if ( $screen !== $hook ) {
 					return;
 				}
 				$base = plugin_dir_url( dirname( __DIR__ ) . '/sniptidy.php' );
-				wp_enqueue_style( 'sniptidy-admin', $base . 'assets/admin.css', array(), '0.1.0-alpha.5' );
-				wp_enqueue_script( 'sniptidy-controls', $base . 'assets/controls.js', array(), '0.1.0-alpha.5', true );
+				wp_enqueue_style( 'sniptidy-admin', $base . 'assets/admin.css', array(), '0.1.0-alpha.6' );
+				wp_enqueue_script( 'sniptidy-controls', $base . 'assets/controls.js', array(), '0.1.0-alpha.6', true );
 				wp_localize_script( 'sniptidy-controls', 'snipTidyControls', array(
 					'nonce'     => wp_create_nonce( 'sniptidy_draft' ),
-					'confirm'   => __( 'Apply this change to the saved version?', 'sniptidy' ),
+					'cancel' => __( 'Cancel', 'sniptidy' ),
+					'confirm' => __( 'Confirm', 'sniptidy' ),
+					'done' => __( 'Status updated.', 'sniptidy' ),
+					'archive' => __( 'Archive this snippet and stop its output?', 'sniptidy' ),
+					'trash' => __( 'Move this snippet to Trash and stop its output?', 'sniptidy' ),
 					'saveFirst' => __( 'Save your changes before changing status.', 'sniptidy' ),
 					'error'     => __( 'Status update failed. Reload and try again.', 'sniptidy' ),
 				) );
@@ -47,7 +62,7 @@ final class Admin {
 					wp_enqueue_script( $parser );
 				}
 				$editor = wp_enqueue_code_editor( array( 'type' => 'text/css' ) );
-				wp_enqueue_script( 'sniptidy-admin', plugins_url( 'assets/admin.js', dirname( __DIR__ ) . '/sniptidy.php' ), $editor ? array( 'code-editor' ) : array(), '0.1.0-alpha.5', true );
+				wp_enqueue_script( 'sniptidy-admin', plugins_url( 'assets/admin.js', dirname( __DIR__ ) . '/sniptidy.php' ), $editor ? array( 'code-editor' ) : array(), '0.1.0-alpha.6', true );
 				wp_localize_script(
 					'sniptidy-admin',
 					'snipTidy',
@@ -82,7 +97,7 @@ final class Admin {
 		return $post;
 	}
 
-	private static function respond( $result ): void {
+	public static function respond( $result ): void {
 		if ( is_wp_error( $result ) ) {
 			wp_send_json_error( $result->get_error_message(), $result->get_error_data()['status'] ?? 500 );
 		}
@@ -106,7 +121,7 @@ final class Admin {
 		if ( ! preg_match( '/^.{1,190}$/usD', $title ) || ! is_string( $lang ) || ! isset( self::TYPES[ $lang ] ) || ! is_string( $source ) || strlen( $source ) > 262144 || ! preg_match( '//u', $source ) ) {
 			wp_send_json_error( __( 'Check the title (1–190 characters), language and source (up to 256 KiB).', 'sniptidy' ), 400 );
 		}
-		self::respond( Storage::save( (int) $post['id'], (int) $post['version'], $title, $lang, $source ) );
+		self::respond( Storage::save( (int) $post['id'], (int) $post['version'], $title, $lang, $source, $post ) );
 	}
 
 	public static function restore(): void {
@@ -139,7 +154,9 @@ final class Admin {
 		<?php
 		Controls::panel();
 		if ( ! $editing ) {
+			echo '<div class="st-library">';
 			Library::render();
+			echo '</div>';
 			echo '</div>';
 			return;
 		}
@@ -147,10 +164,7 @@ final class Admin {
 		$revs = $id ? $wpdb->get_results( $wpdb->prepare( 'SELECT id,revision_no,author_id,created_gmt FROM %i WHERE snippet_id=%d ORDER BY revision_no DESC LIMIT 25', $wpdb->prefix . 'sniptidy_revisions', $id ) ) : array();
 		?>
 		<nav class="st-crumb"><a href="<?php echo esc_url( $url ); ?>"><?php esc_html_e( 'Library', 'sniptidy' ); ?></a> / <?php esc_html_e( 'Draft editor', 'sniptidy' ); ?></nav>
-		<?php if ( $id && in_array( $item['status'], array( 'trash', 'archived' ), true ) ) : ?>
-			<div class="st-card"><?php echo esc_html( $item['title'] ); ?> · <?php self::actions( $item ); ?></div></div>
-			<?php return; ?>
-		<?php endif; ?>
+
 		<form id="sniptidy-form" class="st-layout" method="post">
 			<section class="st-card">
 			<?php wp_nonce_field( 'sniptidy_draft', 'nonce', false ); ?>
@@ -178,7 +192,8 @@ final class Admin {
 			</section>
 			<aside>
 				<div class="st-card" id="st-lifecycle"><?php if ( $id ) { self::actions( $item ); } else { esc_html_e( 'Save a draft to see publishing options.', 'sniptidy' ); } ?></div>
-				<div class="st-info"><?php esc_html_e( 'Save keeps the live revision unchanged. Activate basic CSS sitewide or text and simple HTML in the footer. PHP, JavaScript and XML are draft-only.', 'sniptidy' ); ?></div>
+				<?php Placement::fields( $item ); ?>
+				<div class="st-info"><?php esc_html_e( 'Save keeps the live revision unchanged. Switch on to publish the saved revision. Screen rules control visibility only. PHP, JavaScript and XML are draft-only.', 'sniptidy' ); ?></div>
 				<section class="st-card">
 					<h2><?php esc_html_e( 'Restore as draft', 'sniptidy' ); ?></h2>
 					<div id="sniptidy-history">

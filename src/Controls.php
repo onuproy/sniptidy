@@ -70,6 +70,10 @@ final class Controls {
 			$actions['trash'] = __( 'Trash', 'sniptidy' );
 		}
 		foreach ( $actions as $key => $label ) {
+			if ( 'pause' === $key || ( 'activate' === $key && 'active' !== $status ) ) {
+				printf( '<button type="button" class="st-switch" role="switch" aria-label="%s" aria-checked="%s" data-st-change="%s" data-id="%d" data-version="%d"><span aria-hidden="true"></span>%s</button> ', esc_attr__( 'Live output', 'sniptidy' ), 'pause' === $key ? 'true' : 'false', esc_attr( $key ), $id, $version, esc_html( 'pause' === $key ? __( 'On', 'sniptidy' ) : __( 'Off', 'sniptidy' ) ) );
+				continue;
+			}
 			printf( '<button type="button" class="button" data-st-change="%s" data-id="%d" data-version="%d">%s</button> ', esc_attr( $key ), $id, $version, esc_html( $label ) );
 		}
 	}
@@ -85,6 +89,6 @@ final class Controls {
 		if ( is_wp_error( $result ) ) {
 			wp_send_json_error( $result->get_error_message(), $result->get_error_data()['status'] ?? 500 );
 		}
-		wp_send_json_success( $result['status'] );
+		Admin::respond( $result );
 	}
 }

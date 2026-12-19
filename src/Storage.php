@@ -27,7 +27,7 @@ final class Storage {
 	private static function read( int $id, bool $lock ): array|WP_Error {
 		global $wpdb;
 		$prefix = $wpdb->prefix . 'sniptidy_';
-		$sql    = 'SELECT s.*, r.language, r.source, r.validation_state, r.revision_no
+		$sql    = 'SELECT s.*, r.language, r.source, r.settings_json, r.validation_state, r.revision_no
 			FROM %i s LEFT JOIN %i r ON r.snippet_id = s.id AND r.id = s.draft_id
 			WHERE s.id = %d';
 		if ( $lock ) {
@@ -42,7 +42,10 @@ final class Storage {
 				$row[ $key ] = (int) $row[ $key ];
 			}
 		}
-		return $row;
+		$settings = json_decode( $row['settings_json'], true );
+		$row['placement'] = is_array( $settings ) ? Placement::parse( $settings, $row['language'] ) : null;
+		unset( $row['settings_json'] );
+		return $row['placement'] ? $row : self::failure();
 	}
 
 	public static function restore( int $id, int $version, int $revision_id ): array|WP_Error {
@@ -63,14 +66,18 @@ final class Storage {
 		if ( ! is_string( $settings['title'] ?? null ) ) {
 			return self::failure();
 		}
-		return self::write( $id, $version, $settings['title'], $revision['language'], $revision['source'], 'restore' );
+		return self::write( $id, $version, $settings['title'], $revision['language'], $revision['source'], 'restore', $settings );
 	}
 
-	public static function save( int $id, int $version, string $title, string $language, string $source ): array|WP_Error {
-		return self::write( $id, $version, $title, $language, $source, $id ? 'edit' : 'create' );
+	public static function save( int $id, int $version, string $title, string $language, string $source, array $placement = array() ): array|WP_Error {
+		return self::write( $id, $version, $title, $language, $source, $id ? 'edit' : 'create', $placement );
 	}
 
-	private static function write( int $id, int $version, string $title, string $language, string $source, string $action ): array|WP_Error {
+	private static function write( int $id, int $version, string $title, string $language, string $source, string $action, array $placement ): array|WP_Error {
+		$placement = Placement::parse( $placement, $language );
+		if ( ! $placement ) {
+			return new WP_Error( 'sniptidy_placement', __( 'Check the placement and page ID.', 'sniptidy' ), array( 'status' => 400 ) );
+		}
 		global $wpdb;
 		$actor  = get_current_user_id();
 		$prefix = $wpdb->prefix . 'sniptidy_';
@@ -94,7 +101,7 @@ final class Storage {
 			if ( $version !== ( $current['lock_version'] ?? 0 ) || ! in_array( $status, array( 'draft', 'inactive', 'active' ), true ) ) {
 				return new WP_Error( 'sniptidy_conflict', __( 'Reload the snippet before editing.', 'sniptidy' ), array( 'status' => 409 ) );
 			}
-			if ( 'edit' === $action && $current['source'] === $source && $current['title'] === $title && $current['language'] === $language ) {
+			if ( 'edit' === $action && $current['source'] === $source && $current['title'] === $title && $current['language'] === $language && $current['placement'] === $placement ) {
 				return $current;
 			}
 			if ( ! $id ) {
@@ -118,7 +125,7 @@ final class Storage {
 				'revision_no'      => ( $current['revision_no'] ?? 0 ) + 1,
 				'language'         => $language,
 				'source'           => $source,
-				'settings_json'    => wp_json_encode( array( 'title' => $title ) ),
+				'settings_json'    => wp_json_encode( array( 'title' => $title ) + $placement ),
 				'author_id'        => $actor,
 				'validation_state' => 'pending',
 				'created_gmt'      => $now,

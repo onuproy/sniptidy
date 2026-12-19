@@ -1,0 +1,138 @@
+<?php
+/** Draft administration. @license GPL-2.0-or-later */
+declare(strict_types=1);
+
+namespace SnipTidy;
+
+final class Admin {
+	private const TYPES = array(
+		'css'  => 'text/css',
+		'php'  => 'application/x-httpd-php',
+		'js'   => 'application/javascript',
+		'html' => 'text/html',
+		'xml'  => 'application/xml',
+		'text' => 'text/plain',
+	);
+
+	public static function register(): void {
+		add_action( 'admin_menu', array( self::class, 'menu' ) );
+		add_action( 'wp_ajax_sniptidy_save', array( self::class, 'save' ) );
+		add_action( 'wp_ajax_sniptidy_restore', array( self::class, 'restore' ) );
+	}
+
+	private static function allowed(): bool {
+		return current_user_can( 'manage_options' ) && current_user_can( 'edit_plugins' );
+	}
+
+	public static function menu(): void {
+		if ( self::allowed() ) {
+			$hook = add_menu_page( 'SnipTidy', 'SnipTidy', 'manage_options', 'sniptidy', array( self::class, 'render' ), 'dashicons-editor-code' );
+			add_action( 'admin_enqueue_scripts', static function ( $screen ) use ( $hook ) {
+				if ( $screen !== $hook ) {
+					return;
+				}
+				$editor = wp_enqueue_code_editor( array( 'type' => 'text/css' ) );
+				wp_enqueue_script( 'sniptidy-admin', plugins_url( 'assets/admin.js', dirname( __DIR__ ) . '/sniptidy.php' ), $editor ? array( 'code-editor' ) : array(), '0.1.0', true );
+				wp_localize_script(
+					'sniptidy-admin',
+					'snipTidy',
+					array(
+						'editor'  => $editor,
+						'types'   => self::TYPES,
+						'error'   => __( 'Could not confirm the save. Your edits are still here.', 'sniptidy' ),
+						'saved'   => __( 'Draft saved. No code was run.', 'sniptidy' ),
+						'pending' => __( 'Saving draft…', 'sniptidy' ),
+						'dirty'   => __( 'Unsaved changes', 'sniptidy' ),
+						'confirm' => __( 'Replace unsaved changes with this revision?', 'sniptidy' ),
+					)
+				);
+			} );
+		}
+	}
+
+	private static function request(): array {
+		if ( ! self::allowed() || ! check_ajax_referer( 'sniptidy_draft', 'nonce', false ) ) {
+			wp_send_json_error( __( 'Permission denied.', 'sniptidy' ), 403 );
+		}
+		$post = wp_unslash( $_POST );
+		foreach ( array( 'id', 'version' ) as $key ) {
+			if ( ! isset( $post[ $key ] ) || false === filter_var( $post[ $key ], FILTER_VALIDATE_INT, array( 'options' => array( 'min_range' => 0 ) ) ) ) {
+				wp_send_json_error( __( 'Invalid draft identifier.', 'sniptidy' ), 400 );
+			}
+		}
+		return $post;
+	}
+
+	private static function respond( $result ): void {
+		if ( is_wp_error( $result ) ) {
+			wp_send_json_error( $result->get_error_message(), $result->get_error_data()['status'] ?? 500 );
+		}
+		wp_send_json_success( $result );
+	}
+
+	public static function save(): void {
+		$post   = self::request();
+		$title  = sanitize_text_field( $post['title'] ?? '' );
+		$lang   = $post['language'] ?? null;
+		$source = $post['source'] ?? null;
+		// Keep draft source verbatim. Never execute it or render it as HTML.
+		if ( ! preg_match( '/^.{1,190}$/usD', $title ) || ! is_string( $lang ) || ! isset( self::TYPES[ $lang ] ) || ! is_string( $source ) || strlen( $source ) > 262144 || ! preg_match( '//u', $source ) ) {
+			wp_send_json_error( __( 'Check the title (1–190 characters), language and source (up to 256 KiB).', 'sniptidy' ), 400 );
+		}
+		self::respond( Storage::save( (int) $post['id'], (int) $post['version'], $title, $lang, $source ) );
+	}
+
+	public static function restore(): void {
+		$post = self::request();
+		$rev  = filter_var( $post['revision_id'] ?? null, FILTER_VALIDATE_INT );
+		if ( $rev < 1 || (int) $post['id'] < 1 ) {
+			wp_send_json_error( __( 'Invalid revision.', 'sniptidy' ), 400 );
+		}
+		self::respond( Storage::restore( (int) $post['id'], (int) $post['version'], $rev ) );
+	}
+
+	public static function render(): void {
+		global $wpdb;
+		if ( ! self::allowed() ) {
+			wp_die( esc_html__( 'Permission denied.', 'sniptidy' ) );
+		}
+		$id   = isset( $_GET['id'] ) ? absint( $_GET['id'] ) : 0;
+		$item = $id ? Storage::get( $id ) : array();
+		if ( is_wp_error( $item ) ) {
+			wp_die( esc_html( $item->get_error_message() ) );
+		}
+		$url  = admin_url( 'admin.php?page=sniptidy' );
+		$list = $wpdb->get_results( $wpdb->prepare( 'SELECT id,title FROM %i ORDER BY updated_gmt DESC,id DESC LIMIT 50', $wpdb->prefix . 'sniptidy_snippets' ) );
+		$revs = $id ? $wpdb->get_results( $wpdb->prepare( 'SELECT id,revision_no,author_id,created_gmt FROM %i WHERE snippet_id=%d ORDER BY revision_no DESC LIMIT 25', $wpdb->prefix . 'sniptidy_revisions', $id ) ) : array();
+		?>
+		<div class="wrap"><h1>SnipTidy <a class="page-title-action" href="<?php echo esc_url( $url ); ?>"><?php esc_html_e( 'New draft', 'sniptidy' ); ?></a></h1>
+		<p><?php esc_html_e( 'Drafts only. Saving and restoring never run code.', 'sniptidy' ); ?></p>
+		<form id="sniptidy-form" method="post">
+			<?php wp_nonce_field( 'sniptidy_draft', 'nonce', false ); ?>
+			<input type="hidden" name="id" value="<?php echo (int) $id; ?>">
+			<input type="hidden" name="version" value="<?php echo (int) ( $item['lock_version'] ?? 0 ); ?>">
+			<p><label><?php esc_html_e( 'Title', 'sniptidy' ); ?> <input required maxlength="190" class="regular-text" name="title" value="<?php echo esc_attr( $item['title'] ?? '' ); ?>"></label>
+			<label><?php esc_html_e( 'Language', 'sniptidy' ); ?> <select name="language">
+			<?php foreach ( self::TYPES as $key => $mime ) : ?>
+				<option value="<?php echo esc_attr( $key ); ?>" <?php selected( $item['language'] ?? 'css', $key ); ?>><?php echo esc_html( strtoupper( $key ) ); ?></option>
+			<?php endforeach; ?>
+			</select></label></p>
+			<label for="sniptidy-source"><?php esc_html_e( 'Source', 'sniptidy' ); ?></label>
+			<textarea class="large-text code" id="sniptidy-source" name="source" rows="16">
+<?php echo esc_textarea( $item['source'] ?? '' ); ?></textarea>
+			<p><button type="submit" class="button button-primary"><?php esc_html_e( 'Save draft', 'sniptidy' ); ?></button> <span role="status"></span></p>
+			<h2><?php esc_html_e( 'Restore as draft', 'sniptidy' ); ?></h2>
+			<div id="sniptidy-history">
+			<?php foreach ( $revs as $rev ) : ?>
+				<button type="button" class="button" data-rev="<?php echo (int) $rev->id; ?>">v<?php echo (int) $rev->revision_no; ?> · <?php echo esc_html( get_the_author_meta( 'display_name', $rev->author_id ) . ' · ' . $rev->created_gmt ); ?> UTC</button>
+			<?php endforeach; ?>
+			</div>
+		</form>
+		<h2><?php esc_html_e( 'Recent snippets', 'sniptidy' ); ?></h2><ul id="sniptidy-recent">
+		<?php foreach ( $list as $snippet ) : ?>
+			<li><a data-item="<?php echo (int) $snippet->id; ?>" href="<?php echo esc_url( add_query_arg( 'id', $snippet->id, $url ) ); ?>"><?php echo esc_html( $snippet->title ); ?></a></li>
+		<?php endforeach; ?>
+		</ul></div>
+		<?php
+	}
+}

@@ -1,15 +1,29 @@
 # SnipTidy
 
-A free, open-source code snippet manager for WordPress. Early development only. There is no installable plugin yet.
+A free, open-source WordPress code snippet manager in development.
 
-## First milestone
+## Draft-only alpha
 
-Saving a draft must never run it. An invalid edit must leave the last published revision unchanged. The initial PHP model holds revisions in memory. It does not parse or execute code.
+On a disposable single-site WordPress installation, activate SnipTidy and open **SnipTidy** in wp-admin. Administrators with both manage_options and edit_plugins can save PHP, CSS, JavaScript, HTML, XML and plain text drafts. Pick an earlier revision to restore it as a new draft. An outdated save is rejected so another editor’s changes are not silently overwritten.
 
-Run the model checks with `php tests/drafts.php`. The example validator is a test fixture only.
+**This build does not execute or publish snippets.** It does not yet provide full syntax diagnostics, automatic recovery, scheduling or autosave. Keep backups. Deactivating or deleting the plugin retains its seven per-site tables and schema option. Do not store secrets in drafts.
 
-Next, connect persistent revisions to a WordPress editor, validate CSS on the server, and verify page-specific output, pause and restore. A fresh login and dashboard access after repeated invalid saves are release requirements.
+Target environment: WordPress 6.8+, PHP 8.2+, transactional InnoDB. Tested locally on WordPress 7.2, PHP 8.3 and MySQL 8.0. Network activation is disabled.
 
-Contributions are welcome through issues and pull requests. Include a regression test for behavior changes. Keep all examples free of credentials and private site data.
+## Development
+
+Run `php tests/drafts.php` for the standalone in-memory model. The plugin uses database storage independently of this model. For integration checks use a disposable WordPress install with the plugin activated. The tests create sample users, drafts and revisions, including a simulated active record.
+
+```php
+<?php
+// Run from the repository root with PHP CLI only.
+define( 'SNIPTIDY_TESTING', true );
+require '/path/to/test-wordpress/wp-load.php';
+wp_set_current_user( 1 ); // Replace with the test administrator ID.
+require 'tests/integration.php';
+require 'tests/history.php';
+```
+
+Contributions are welcome. Submit a focused pull request with a regression test and omit private data. The next milestone covers syntax diagnostics, undo and page-specific CSS publication behind explicit validation.
 
 Licensed under the GNU General Public License, version 2 or later. See [LICENSE](LICENSE).

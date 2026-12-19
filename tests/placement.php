@@ -25,7 +25,7 @@ $check( 'mobile' === $restore['placement']['device'] && 'footer' === $restore['p
 ob_start();
 Controls::buttons( $id, $restore['lock_version'], 'active', 'css', true );
 $html = ob_get_clean();
-$check( str_contains( $html, 'aria-checked="true"' ) && str_contains( $html, 'Publish draft' ), 'Switch and publish are separate' );
+$check( str_contains( $html, 'aria-checked="true"' ) && str_contains( $html, 'Publish Draft' ), 'Switch and publish are separate' );
 Runtime::load();
 ob_start();
 do_action( 'wp_footer' );

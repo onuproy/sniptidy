@@ -27,13 +27,15 @@ final class Storage {
 	private static function read( int $id, bool $lock ): array|WP_Error {
 		global $wpdb;
 		$prefix = $wpdb->prefix . 'sniptidy_';
-		$sql    = 'SELECT s.*, r.language, r.source, r.settings_json, r.validation_state, r.revision_no
+		$sql    = 'SELECT s.*, r.language, r.source, r.settings_json, r.validation_state, r.revision_no,
+			l.revision_no AS live_revision_no, l.source AS live_source, l.language AS live_language, l.settings_json AS live_settings
 			FROM %i s LEFT JOIN %i r ON r.snippet_id = s.id AND r.id = s.draft_id
+			LEFT JOIN %i l ON l.snippet_id = s.id AND l.id = s.active_id
 			WHERE s.id = %d';
 		if ( $lock ) {
 			$sql .= ' FOR UPDATE';
 		}
-		$row = $wpdb->get_row( $wpdb->prepare( $sql, $prefix . 'snippets', $prefix . 'revisions', $id ), ARRAY_A );
+		$row = $wpdb->get_row( $wpdb->prepare( $sql, $prefix . 'snippets', $prefix . 'revisions', $prefix . 'revisions', $id ), ARRAY_A );
 		if ( ! $row ) {
 			return $wpdb->last_error ? self::failure() : self::missing();
 		}
@@ -44,7 +46,17 @@ final class Storage {
 		}
 		$settings = json_decode( $row['settings_json'], true );
 		$row['placement'] = is_array( $settings ) ? Placement::parse( $settings, $row['language'] ) : null;
-		unset( $row['settings_json'] );
+		$row['live'] = null;
+		if ( isset( $row['live_revision_no'] ) ) {
+			$row['live_revision_no'] = (int) $row['live_revision_no'];
+			$row['live'] = array(
+				'source'      => $row['live_source'],
+				'language'    => $row['live_language'],
+				'revision_no' => $row['live_revision_no'],
+				'placement'   => Placement::parse( json_decode( $row['live_settings'], true ) ?: array(), $row['live_language'] ),
+			);
+		}
+		unset( $row['settings_json'], $row['live_settings'], $row['live_source'], $row['live_language'] );
 		return $row['placement'] ? $row : self::failure();
 	}
 

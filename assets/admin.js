@@ -281,7 +281,8 @@
 		if (revision) data.set('revision_id', revision);
 		busy = true;
 		messages.textContent = snipTidy.pending;
-		form.querySelectorAll('button,input,select,textarea').forEach(el => el.disabled = true);
+		const enabled = form.querySelectorAll('button:enabled,input:enabled,select:enabled,textarea:enabled');
+		enabled.forEach(el => el.disabled = true);
 		if (editor) editor.setOption('readOnly', true);
 		try {
 			const response = await fetch(ajaxurl, { method: 'POST', body: data });
@@ -291,6 +292,7 @@
 				return;
 			}
 			const item = result.data;
+			window.snipTidyReview.live = item.live;
 			const previousId = Number(fields.id.value);
 			fields.id.value = item.id;
 			document.getElementById('st-lifecycle').innerHTML = item.controls;
@@ -333,7 +335,7 @@
 		} catch {
 			messages.textContent = snipTidy.error;
 		} finally {
-			form.querySelectorAll('button,input,select,textarea').forEach(el => el.disabled = false);
+			enabled.forEach(el => el.disabled = false);
 			if (editor) editor.setOption('readOnly', false);
 			busy = false;
 			buttons();
@@ -347,6 +349,7 @@
 		}),
 		apply: (copy, asCopy) => {
 			if (asCopy) {
+				window.snipTidyReview.live = null;
 				fields.id.value = fields.version.value = '0';
 				versions.replaceChildren();
 				document.getElementById('st-lifecycle').replaceChildren();

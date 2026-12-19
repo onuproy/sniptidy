@@ -67,6 +67,7 @@ final class Runtime {
 			'background-color' => $colors,
 			'border-color'     => $colors,
 			'font-weight'      => '/^(?:normal|bold|[1-9]00)$/D',
+			'line-height'      => '/^(?:normal|[12](?:[.][0-9]{1,2})?|3)$/D',
 			'font-style'       => '/^(?:normal|italic)$/D',
 			'text-align'       => '/^(?:left|right|center|start|end|justify)$/D',
 			'text-decoration'  => '/^(?:none|underline|line-through)$/D',
@@ -81,7 +82,7 @@ final class Runtime {
 				return false;
 			}
 			foreach ( explode( ',', $parts[0] ) as $selector ) {
-				$selector = trim( $selector );
+				$selector = preg_replace( '/:hover$/D', '', trim( $selector ) );
 				if ( strlen( $selector ) > 160 || ! preg_match( '/^[.#]?[a-z_][\w-]*(?:\s+[.#]?[a-z_][\w-]*|[.#][a-z_][\w-]*)*$/iD', $selector ) ) {
 					return false;
 				}
@@ -94,6 +95,18 @@ final class Runtime {
 			}
 		}
 		return true;
+	}
+
+	public static function media( string $device ): string {
+		return match ( $device ) {
+			'mobile' => '(max-width: 767px)',
+			'desktop' => '(min-width: 768px)',
+			default => '',
+		};
+	}
+
+	public static function formatted( string $language, string $source ): string {
+		return 'text' === $language ? esc_html( $source ) : wp_kses( $source, array_fill_keys( array( 'br', 'strong', 'em', 'b', 'i', 'span', 'code', 'small', 'p' ), array() ) );
 	}
 
 	public static function load(): void {
@@ -109,7 +122,6 @@ final class Runtime {
 				$wpdb->prefix . 'sniptidy_snippets', $wpdb->prefix . 'sniptidy_revisions'
 			)
 		);
-		$media = array( 'mobile' => '(max-width: 767px)', 'desktop' => '(min-width: 768px)' );
 		foreach ( $rows ?: array() as $row ) {
 			$settings = json_decode( $row->settings_json, true );
 			$rules = is_array( $settings ) ? Placement::parse( $settings, $row->language ) : null;
@@ -117,7 +129,7 @@ final class Runtime {
 				continue;
 			}
 			$handle = 'sniptidy-' . (int) $row->id;
-			$query = $media[ $rules['device'] ] ?? '';
+			$query = self::media( $rules['device'] );
 			if ( 'css' === $row->language ) {
 				$css = $query ? '@media ' . $query . ' {' . $row->source . '}' : $row->source;
 				wp_register_style( $handle, false, array(), null );
@@ -134,7 +146,7 @@ final class Runtime {
 				continue;
 			}
 			if ( $query ) {
-				$hide = 'mobile' === $rules['device'] ? $media['desktop'] : $media['mobile'];
+				$hide = 'mobile' === $rules['device'] ? self::media( 'desktop' ) : self::media( 'mobile' );
 				wp_register_style( $handle, false, array(), null );
 				wp_enqueue_style( $handle );
 				wp_add_inline_style( $handle, '@media ' . $hide . ' {#' . $handle . '{display:none!important}}' );
@@ -146,11 +158,7 @@ final class Runtime {
 						return;
 					}
 					echo '<div class="sniptidy-output" id="' . esc_attr( $handle ) . '">';
-					if ( 'text' === $row->language ) {
-						echo esc_html( $row->source );
-					} else {
-						echo wp_kses( $row->source, array_fill_keys( array( 'br','strong','em','b','i','span','code','small','p' ), array() ) );
-					}
+					echo self::formatted( $row->language, $row->source );
 					echo '</div>';
 				}
 			);

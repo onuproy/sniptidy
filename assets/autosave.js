@@ -48,9 +48,10 @@
 			status.textContent = snipRecovery.saved;
 		}), 2000);
 	}
-	recover.onclick = () => {
-		if (!pending || api.isBusy() || (edited && !window.confirm(snipRecovery.confirm))) return;
-		const { copy, stale } = pending;
+	recover.onclick = async () => {
+		if (!pending || api.isBusy() || (edited && !await window.snipTidyConfirm(snipRecovery.confirm))) return;
+		const { copy } = pending;
+		const stale = pending.stale || Number(api.read().version) !== copy.version;
 		pending = null;
 		controls.hidden = true;
 		status.textContent = '';
@@ -59,8 +60,8 @@
 		edited = true;
 		schedule();
 	};
-	discard.onclick = () => {
-		if (!pending || api.isBusy() || !window.confirm(snipRecovery.discard)) return;
+	discard.onclick = async () => {
+		if (!pending || api.isBusy() || !await window.snipTidyConfirm(snipRecovery.discard)) return;
 		const id = pending.copy.id;
 		controls.hidden = true;
 		enqueue(async () => {
@@ -83,5 +84,11 @@
 			await load(api.read().id);
 		});
 	});
-	enqueue(() => load(panel.dataset.id));
+	document.addEventListener('sniptidy:status', ({detail}) => {
+		clearTimeout(timer);
+		if (!['trash','archived'].includes(detail.status)) enqueue(() => load(detail.id));
+	});
+	if (!['trash','archived'].includes(document.querySelector('#st-lifecycle strong')?.dataset.status)) {
+		enqueue(() => load(panel.dataset.id));
+	}
 })();

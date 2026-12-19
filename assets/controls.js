@@ -15,6 +15,7 @@
 		message.classList.toggle('is-error', error);
 		timer = setTimeout(() => { message.textContent = ''; }, error ? 10000 : 3500);
 	}
+	document.addEventListener('sniptidy:saved', () => { message.textContent = ''; });
 	window.snipTidyConfirm = text => new Promise(resolve => {
 		const dialog = document.createElement('dialog');
 		dialog.className = 'st-dialog';
@@ -95,10 +96,12 @@
 			const result = await response.json();
 			if (!result.success) throw new Error(typeof result.data === 'string' ? result.data : labels.error);
 			if (form) {
+				window.snipTidyReview.live = result.data.live;
 				form.elements.version.value = result.data.lock_version;
 				form.querySelector('.st-actions [role=status]').textContent = '';
 				document.getElementById('st-lifecycle').innerHTML = result.data.controls;
 				syncEditor();
+				document.dispatchEvent(new CustomEvent('sniptidy:status', {detail:result.data}));
 			} else await library(location.href);
 			notice(labels.done);
 		} catch (error) {

@@ -2,7 +2,7 @@
 /**
  * Plugin Name: SnipTidy
  * Description: Manage drafts and publish validated CSS and footer content.
- * Version: 0.1.0-alpha.6
+ * Version: 0.1.0-alpha.7
  * Requires at least: 6.8
  * Requires PHP: 8.2
  * License: GPL-2.0-or-later
@@ -57,6 +57,8 @@ add_action(
 		require_once __DIR__ . '/src/Storage.php';
 		Controls::register();
 		Autosave::register();
+		require_once __DIR__ . '/src/Preview.php';
+		add_action( 'wp_ajax_sniptidy_preview', array( Preview::class, 'request' ) );
 		require_once __DIR__ . '/src/Admin.php';
 		require_once __DIR__ . '/src/Library.php';
 		require_once __DIR__ . '/src/Diagnostics.php';

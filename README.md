@@ -2,11 +2,15 @@
 
 A free, open-source WordPress code snippet manager in development.
 
-## Alpha 6 — live switches and placement
+## Alpha 7 — draft preview and comparison
 
 On a disposable single-site WordPress installation, activate SnipTidy and open **SnipTidy** in wp-admin. Administrators with both manage_options and edit_plugins can save PHP, CSS, JavaScript, HTML, XML and plain text drafts. Pick an earlier revision to restore it as a new draft. An outdated save is rejected so another editor’s changes are not silently overwritten.
 
 **Saving never publishes a revision.** Search the library by title or language. The editor offers local suggestions, undo and redo, plus advisory syntax diagnostics for PHP, XML, CSS, JavaScript and HTML. These checks can miss errors or flag newer syntax. PHP and XML checks send the current text to your own WordPress server. After a two-second pause, the editor requests a private recovery copy on this site. Wait for confirmation before closing. Reopen the same snippet or New draft, then choose Recover or Discard. Unsaved new snippets share one recovery slot per user and site. Stale edits recover as a new copy. Copies expire after seven days and are removed on next access.
+
+## Review before publishing
+
+Preview checks the editor contents against the publication rules and displays a static sample without loading the theme or third-party resources. It never writes a revision. The sample includes .article-title, .intro, .button and #wpadminbar. Test the actual page separately. Compare shows the last loaded live revision against the editor, including differences in placement and screen width. A stale publication request requires a refresh.
 
 ## Publication and recovery
 

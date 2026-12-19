@@ -10,12 +10,12 @@ final class Controls {
 		add_action( 'admin_post_sniptidy_emergency', array( self::class, 'toggle' ) );
 		add_action( 'admin_notices', static function () {
 			if ( 'dashboard' === get_current_screen()?->id && current_user_can( 'manage_options' ) ) {
-				self::panel();
+				self::panel( true );
 			}
 		} );
 	}
 
-	public static function panel(): void {
+	public static function panel( bool $dashboard = false ): void {
 		$on = Runtime::emergency();
 		?>
 		<form class="st-recovery" method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
@@ -28,7 +28,7 @@ final class Controls {
 					<button class="button" type="submit"><?php esc_html_e( 'Resume all active snippets', 'sniptidy' ); ?></button>
 				<?php endif; ?>
 			<?php else : ?>
-				<button class="button" type="submit"><?php esc_html_e( 'SnipTidy emergency stop', 'sniptidy' ); ?></button>
+				<button class="button" type="submit"><span class="dashicons dashicons-dismiss" aria-hidden="true"></span><?php echo $dashboard ? esc_html__( 'SnipTidy Emergency Stop', 'sniptidy' ) : esc_html__( 'Emergency Stop', 'sniptidy' ); ?></button>
 			<?php endif; ?>
 		</form>
 		<?php
@@ -56,10 +56,10 @@ final class Controls {
 	public static function buttons( int $id, int $version, string $status, ?string $language, bool $changed ): void {
 		$actions = array();
 		if ( in_array( $status, array( 'archived', 'trash' ), true ) ) {
-			$actions['restore'] = __( 'Restore inactive', 'sniptidy' );
+			$actions['restore'] = __( 'Restore Inactive', 'sniptidy' );
 		} else {
 			if ( $changed && ! Runtime::emergency() && in_array( $language, array( 'css', 'html', 'text' ), true ) ) {
-				$actions['activate'] = 'active' === $status ? __( 'Publish draft', 'sniptidy' ) : __( 'Activate', 'sniptidy' );
+				$actions['activate'] = 'active' === $status ? __( 'Publish Draft', 'sniptidy' ) : __( 'Activate', 'sniptidy' );
 			}
 			if ( 'active' === $status ) {
 				$actions['pause'] = __( 'Deactivate', 'sniptidy' );

@@ -97,7 +97,7 @@ final class Library {
 		$filters = array( 's' => rawurlencode( $search ), 'language' => $lang );
 		?>
 		<div class="st-stats">
-			<?php foreach ( array( 'all' => __( 'All snippets', 'sniptidy' ), 'draft' => __( 'Drafts', 'sniptidy' ), 'active' => __( 'Active', 'sniptidy' ) ) as $key => $label ) : ?>
+			<?php foreach ( array( 'all' => __( 'All Snippets', 'sniptidy' ), 'draft' => __( 'Drafts', 'sniptidy' ), 'active' => __( 'Active', 'sniptidy' ) ) as $key => $label ) : ?>
 				<div><span><?php echo esc_html( $label ); ?></span><strong><?php echo esc_html( number_format_i18n( $counts[ $key ] ) ); ?></strong></div>
 			<?php endforeach; ?>
 		</div>
@@ -113,7 +113,7 @@ final class Library {
 			<input type="hidden" name="status" value="<?php echo esc_attr( $status ); ?>">
 			<input type="search" name="s" aria-label="<?php esc_attr_e( 'Search titles', 'sniptidy' ); ?>" placeholder="<?php esc_attr_e( 'Search titles', 'sniptidy' ); ?>" value="<?php echo esc_attr( $search ); ?>">
 			<select name="language" aria-label="<?php esc_attr_e( 'Language', 'sniptidy' ); ?>">
-				<option value=""><?php esc_html_e( 'All languages', 'sniptidy' ); ?></option>
+				<option value=""><?php esc_html_e( 'All Languages', 'sniptidy' ); ?></option>
 				<?php foreach ( $languages as $key => $label ) : ?>
 					<option value="<?php echo esc_attr( $key ); ?>" <?php selected( $lang, $key ); ?>><?php echo esc_html( $label ); ?></option>
 				<?php endforeach; ?>
@@ -130,7 +130,7 @@ final class Library {
 		<div class="st-scroll">
 			<table class="st-table">
 				<thead><tr>
-					<?php foreach ( array( __( 'Title', 'sniptidy' ), __( 'Language', 'sniptidy' ), __( 'Status', 'sniptidy' ), __( 'Created by', 'sniptidy' ), __( 'Last edited by', 'sniptidy' ), __( 'Revisions', 'sniptidy' ), __( 'Actions', 'sniptidy' ) ) as $label ) : ?>
+					<?php foreach ( array( __( 'Title', 'sniptidy' ), __( 'Language', 'sniptidy' ), __( 'Status', 'sniptidy' ), __( 'Created By', 'sniptidy' ), __( 'Last Edited By', 'sniptidy' ), __( 'Revisions', 'sniptidy' ), __( 'Actions', 'sniptidy' ) ) as $label ) : ?>
 						<th scope="col"><?php echo esc_html( $label ); ?></th>
 					<?php endforeach; ?>
 				</tr></thead>
@@ -154,7 +154,7 @@ final class Library {
 							<?php endif; ?>
 						</td>
 						<td><?php echo esc_html( number_format_i18n( (int) $item->revisions ) ); ?></td>
-						<td class="st-actions"><?php Controls::buttons( (int) $item->id, (int) $item->lock_version, $item->status, $item->language, (int) $item->draft_id !== (int) $item->active_id ); ?></td>
+						<td class="st-actions"><div class="st-row-actions"><?php Controls::buttons( (int) $item->id, (int) $item->lock_version, $item->status, $item->language, (int) $item->draft_id !== (int) $item->active_id ); ?></div></td>
 					</tr>
 				<?php endforeach; ?>
 				</tbody>

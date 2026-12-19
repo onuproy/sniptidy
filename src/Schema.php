@@ -30,6 +30,7 @@ final class Schema {
 		$charset = $wpdb->get_charset_collate();
 
 		foreach ( self::definitions() as $suffix => $columns ) {
+			$columns = str_replace( "\r\n", "\n", $columns );
 			$table = $prefix . $suffix;
 			if ( strlen( $table ) > 64 ) {
 				return false;
@@ -70,7 +71,7 @@ final class Schema {
 		}
 
 		foreach ( explode( "\n", $columns ) as $line ) {
-			$line = trim( $line, " \t," );
+			$line = trim( $line, " \t,\r" );
 			if ( preg_match( '/^(.+) +\\(([^)]+)\\)$/', $line, $match ) && str_contains( $line, 'KEY ' ) ) {
 				$key = rtrim( $match[1] );
 				$key = 'PRIMARY KEY' === $key ? 'PRIMARY' : $key;

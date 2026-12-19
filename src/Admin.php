@@ -32,8 +32,8 @@ final class Admin {
 					return;
 				}
 				$base = plugin_dir_url( dirname( __DIR__ ) . '/sniptidy.php' );
-				wp_enqueue_style( 'sniptidy-admin', $base . 'assets/admin.css', array(), '0.1.0-alpha.4' );
-				wp_enqueue_script( 'sniptidy-controls', $base . 'assets/controls.js', array(), '0.1.0-alpha.4', true );
+				wp_enqueue_style( 'sniptidy-admin', $base . 'assets/admin.css', array(), '0.1.0-alpha.5' );
+				wp_enqueue_script( 'sniptidy-controls', $base . 'assets/controls.js', array(), '0.1.0-alpha.5', true );
 				wp_localize_script( 'sniptidy-controls', 'snipTidyControls', array(
 					'nonce'     => wp_create_nonce( 'sniptidy_draft' ),
 					'confirm'   => __( 'Apply this change to the saved version?', 'sniptidy' ),
@@ -47,7 +47,7 @@ final class Admin {
 					wp_enqueue_script( $parser );
 				}
 				$editor = wp_enqueue_code_editor( array( 'type' => 'text/css' ) );
-				wp_enqueue_script( 'sniptidy-admin', plugins_url( 'assets/admin.js', dirname( __DIR__ ) . '/sniptidy.php' ), $editor ? array( 'code-editor' ) : array(), '0.1.0-alpha.4', true );
+				wp_enqueue_script( 'sniptidy-admin', plugins_url( 'assets/admin.js', dirname( __DIR__ ) . '/sniptidy.php' ), $editor ? array( 'code-editor' ) : array(), '0.1.0-alpha.5', true );
 				wp_localize_script(
 					'sniptidy-admin',
 					'snipTidy',

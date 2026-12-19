@@ -2,7 +2,7 @@
 /**
  * Plugin Name: SnipTidy
  * Description: Manage drafts and publish validated CSS and footer content.
- * Version: 0.1.0-alpha.4
+ * Version: 0.1.0-alpha.5
  * Requires at least: 6.8
  * Requires PHP: 8.2
  * License: GPL-2.0-or-later
@@ -19,8 +19,11 @@ require_once __DIR__ . '/src/Schema.php';
 register_activation_hook(
 	__FILE__,
 	static function ( $network_wide ) {
-		if ( $network_wide || ! Schema::install() ) {
-			wp_die( esc_html__( 'SnipTidy needs per-site activation and a working InnoDB database.', 'sniptidy' ) );
+		if ( $network_wide ) {
+			wp_die( esc_html__( 'Activate SnipTidy separately on each site.', 'sniptidy' ) );
+		}
+		if ( ! Schema::install() ) {
+			wp_die( esc_html__( 'SnipTidy could not create or verify its database tables. Check table permissions, indexes and InnoDB support.', 'sniptidy' ) );
 		}
 	}
 );

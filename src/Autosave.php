@@ -19,7 +19,7 @@ final class Autosave {
 		if ( ! self::allowed() ) {
 			return;
 		}
-		wp_enqueue_script( 'sniptidy-autosave', plugins_url( 'assets/autosave.js', dirname( __DIR__ ) . '/sniptidy.php' ), array( 'sniptidy-admin' ), '0.1.0-alpha.4', true );
+		wp_enqueue_script( 'sniptidy-autosave', plugins_url( 'assets/autosave.js', dirname( __DIR__ ) . '/sniptidy.php' ), array( 'sniptidy-admin' ), '0.1.0-alpha.5', true );
 		wp_localize_script( 'sniptidy-autosave', 'snipRecovery', array(
 			'available' => __( 'A private recovery copy is available.', 'sniptidy' ),
 			'stale'     => __( 'A newer draft exists. Recover the older edits as a new copy.', 'sniptidy' ),

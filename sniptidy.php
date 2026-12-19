@@ -2,7 +2,7 @@
 /**
  * Plugin Name: SnipTidy
  * Description: Save and restore code drafts without executing them.
- * Version: 0.1.0-alpha.1
+ * Version: 0.1.0-alpha.2
  * Requires at least: 6.8
  * Requires PHP: 8.2
  * License: GPL-2.0-or-later
@@ -45,6 +45,9 @@ add_action(
 		}
 		require_once __DIR__ . '/src/Storage.php';
 		require_once __DIR__ . '/src/Admin.php';
+		require_once __DIR__ . '/src/Library.php';
+		require_once __DIR__ . '/src/Diagnostics.php';
+		Diagnostics::register();
 		Admin::register();
 	}
 );

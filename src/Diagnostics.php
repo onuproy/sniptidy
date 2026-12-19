@@ -20,8 +20,8 @@ final class Diagnostics {
 		}
 		$lang   = $_POST['language'] ?? null;
 		$source = $_POST['source'] ?? null;
-		if ( ! in_array( $lang, array( 'php', 'xml' ), true ) || ! is_string( $source ) ) {
-			wp_send_json_error( __( 'Expected PHP or XML source.', 'sniptidy' ), 400 );
+		if ( ! in_array( $lang, array( 'php', 'xml', 'css' ), true ) || ! is_string( $source ) ) {
+			wp_send_json_error( __( 'Expected CSS, PHP or XML source.', 'sniptidy' ), 400 );
 		}
 		$source = wp_unslash( $source );
 		if ( strlen( $source ) > 262144 || ! preg_match( '//u', $source ) ) {
@@ -39,6 +39,10 @@ final class Diagnostics {
 	}
 
 	public static function issues( string $language, string $source ): array {
+		if ( 'css' === $language ) {
+			$result = Runtime::validate( 'css', $source );
+			return true === $result ? array() : self::issue( $result->get_error_message(), $result->get_error_data()['line'] ?? 1 );
+		}
 		if ( 'php' === $language ) {
 			if ( ! function_exists( 'token_get_all' ) ) {
 				return self::issue( __( 'PHP tokenizer unavailable.', 'sniptidy' ) );

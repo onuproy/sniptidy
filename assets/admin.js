@@ -141,15 +141,16 @@
 	let timer;
 	let controller;
 	async function inspect(language, code, signal) {
-		if (language === 'php' || language === 'xml') {
+		if (language === 'php' || language === 'xml' || language === 'css') {
 			const body = new URLSearchParams({ action: 'sniptidy_check', nonce: fields.nonce.value, language, source: code });
 			const response = await fetch(ajaxurl, { method: 'POST', body, signal });
 			const result = await response.json();
 			if (!result.success || !Array.isArray(result.data.issues)) throw new Error();
+			if (language === 'css' && result.data.issues.length && window.CSSLint) {
+				const syntax = window.CSSLint.verify(code, { errors: 2 }).messages.filter(m => m.type === 'error');
+				if (syntax.length) return syntax.map(m => ({ line: m.line, column: m.col, message: m.message }));
+			}
 			return result.data.issues;
-		}
-		if (language === 'css' && window.CSSLint) {
-			return window.CSSLint.verify(code, { errors: 2 }).messages.map(m => ({ line: m.line, column: m.col, message: m.message }));
 		}
 		if (language === 'js' && window.esprima?.parseScript) {
 			try {

@@ -25,7 +25,11 @@ final class Preview {
 			return new \WP_Error( 'preview_type', __( 'Preview supports CSS, plain text and simple HTML.', 'sniptidy' ) );
 		}
 		$rules = Placement::parse( $input, $lang );
-		if ( ! $rules || true !== Runtime::validate( $lang, $source ) ) {
+		$valid = Runtime::validate( $lang, $source );
+		if ( 'css' === $lang && is_wp_error( $valid ) ) {
+			return $valid;
+		}
+		if ( ! $rules || true !== $valid ) {
 			return new \WP_Error( 'preview_invalid', __( 'Check placement and use supported CSS or simple formatting without attributes. No code has been published.', 'sniptidy' ) );
 		}
 		$head = '<!doctype html><html><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src \'none\'; style-src \'unsafe-inline\'; base-uri \'none\'; form-action \'none\'"><meta name="viewport" content="width=device-width,initial-scale=1">';

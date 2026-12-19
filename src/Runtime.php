@@ -22,8 +22,17 @@ final class Runtime {
 		if ( 'html' === $language && self::markup( $source ) ) {
 			return true;
 		}
-		if ( 'css' === $language && self::css( $source ) ) {
-			return true;
+		if ( 'css' === $language ) {
+			$line = 1;
+			$reason = __( 'Check braces and use simple selectors and supported CSS declarations.', 'sniptidy' );
+			if ( self::css( $source, $line, $reason ) ) {
+				return true;
+			}
+			return new \WP_Error(
+				'sniptidy_css',
+				sprintf( __( 'CSS line %1$d: %2$s', 'sniptidy' ), $line, $reason ),
+				array( 'status' => 422, 'line' => $line )
+			);
 		}
 		return new \WP_Error( 'sniptidy_unsupported', __( 'Activation blocked. Use plain text, basic formatting HTML without attributes, or simple CSS rules with supported properties. Your draft is unchanged.', 'sniptidy' ), array( 'status' => 422 ) );
 	}
@@ -56,7 +65,8 @@ final class Runtime {
 	}
 
 	// Deliberately support a narrow CSS subset instead of guessing that arbitrary CSS is safe.
-	private static function css( string $source ): bool {
+	private static function css( string $source, int &$line, string &$reason ): bool {
+		$line += substr_count( substr( $source, 0, strspn( $source, " \t\n\r\f" ) ), "\n" );
 		$source = trim( $source );
 		if ( ! str_ends_with( $source, '}' ) || strpbrk( $source, '<>@\\' ) !== false ) {
 			return false;
@@ -77,6 +87,8 @@ final class Runtime {
 			'margin'           => '/^(?:0|[0-9]{1,2}px)$/D',
 		);
 		foreach ( explode( '}', substr( $source, 0, -1 ) ) as $rule ) {
+			$rule_line = $line;
+			$line += substr_count( substr( $rule, 0, strspn( $rule, " \t\n\r\f" ) ), "\n" );
 			$parts = explode( '{', $rule );
 			if ( 2 !== count( $parts ) ) {
 				return false;
@@ -87,12 +99,29 @@ final class Runtime {
 					return false;
 				}
 			}
-			foreach ( explode( ';', rtrim( trim( $parts[1] ), ';' ) ) as $pair ) {
+			$line = $rule_line + substr_count( $parts[0], "\n" );
+			foreach ( explode( ';', rtrim( $parts[1], "; \t\n\r\f" ) ) as $pair ) {
+				$next = $line + substr_count( $pair, "\n" );
+				$line += substr_count( substr( $pair, 0, strspn( $pair, " \t\n\r\f" ) ), "\n" );
 				$decl = array_map( 'trim', explode( ':', $pair ) );
-				if ( 2 !== count( $decl ) || ! isset( $rules[ $decl[0] ] ) || ! preg_match( $rules[ $decl[0] ], $decl[1] ) ) {
+				if ( 2 !== count( $decl ) ) {
+					$reason = __( 'Expected property: value; — end the declaration with a semicolon.', 'sniptidy' );
 					return false;
 				}
+				$property = strtolower( $decl[0] );
+				if ( ! isset( $rules[ $property ] ) ) {
+					$reason = __( 'This CSS property is not supported for publication.', 'sniptidy' );
+					return false;
+				}
+				// Validate just the value. Keep the original priority in the saved and rendered CSS.
+				$value = rtrim( preg_replace( '/![ \t\r\n\f]*important$/iD', '', $decl[1] ) );
+				if ( ! preg_match( $rules[ $property ], $value ) ) {
+					$reason = __( 'Unsupported value. Use one valid value followed by an optional !important.', 'sniptidy' );
+					return false;
+				}
+				$line = $next;
 			}
+			$line = $rule_line + substr_count( $rule, "\n" );
 		}
 		return true;
 	}

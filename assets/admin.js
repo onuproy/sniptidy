@@ -314,13 +314,8 @@
 			url.searchParams.set('id', item.id);
 			history.replaceState(null, '', url);
 			const recent = document.getElementById('sniptidy-recent');
-			const link = recent.querySelector('[data-item="' + item.id + '"]') || document.createElement('a');
-			link.href = url.href;
-			link.dataset.item = item.id;
-			link.textContent = item.title;
-			const li = link.parentNode || document.createElement('li');
-			li.append(link);
-			recent.prepend(li);
+			recent.innerHTML = item.recent;
+			recent.scrollTop = 0;
 			if (!versions.querySelector('[data-rev="' + item.draft_id + '"]')) {
 				const button = document.createElement('button');
 				button.type = 'button';

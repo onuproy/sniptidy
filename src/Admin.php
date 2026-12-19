@@ -43,8 +43,8 @@ final class Admin {
 					return;
 				}
 				$base = plugin_dir_url( dirname( __DIR__ ) . '/sniptidy.php' );
-				wp_enqueue_style( 'sniptidy-admin', $base . 'assets/admin.css', array(), '0.1.0-alpha.7' );
-				wp_enqueue_script( 'sniptidy-controls', $base . 'assets/controls.js', array(), '0.1.0-alpha.7', true );
+				wp_enqueue_style( 'sniptidy-admin', $base . 'assets/admin.css', array(), '0.1.0-alpha.8' );
+				wp_enqueue_script( 'sniptidy-controls', $base . 'assets/controls.js', array(), '0.1.0-alpha.8', true );
 				wp_localize_script( 'sniptidy-controls', 'snipTidyControls', array(
 					'nonce'     => wp_create_nonce( 'sniptidy_draft' ),
 					'cancel' => __( 'Cancel', 'sniptidy' ),
@@ -62,9 +62,9 @@ final class Admin {
 					wp_enqueue_script( $parser );
 				}
 				$editor = wp_enqueue_code_editor( array( 'type' => 'text/css' ) );
-				wp_enqueue_script( 'sniptidy-admin', plugins_url( 'assets/admin.js', dirname( __DIR__ ) . '/sniptidy.php' ), $editor ? array( 'code-editor' ) : array(), '0.1.0-alpha.7', true );
-				wp_enqueue_style( 'sniptidy-review', $base . 'assets/review.css', array( 'sniptidy-admin' ), '0.1.0-alpha.7' );
-				wp_enqueue_script( 'sniptidy-review', $base . 'assets/review.js', array( 'wp-i18n', 'sniptidy-admin', 'sniptidy-controls' ), '0.1.0-alpha.7', true );
+				wp_enqueue_script( 'sniptidy-admin', plugins_url( 'assets/admin.js', dirname( __DIR__ ) . '/sniptidy.php' ), $editor ? array( 'code-editor' ) : array(), '0.1.0-alpha.8', true );
+				wp_enqueue_style( 'sniptidy-review', $base . 'assets/review.css', array( 'sniptidy-admin' ), '0.1.0-alpha.8' );
+				wp_enqueue_script( 'sniptidy-review', $base . 'assets/review.js', array( 'wp-i18n', 'sniptidy-admin', 'sniptidy-controls' ), '0.1.0-alpha.8', true );
 				wp_localize_script(
 					'sniptidy-admin',
 					'snipTidy',
@@ -106,6 +106,9 @@ final class Admin {
 		ob_start();
 		self::actions( $result );
 		$result['controls'] = ob_get_clean();
+		ob_start();
+		self::recent();
+		$result['recent'] = ob_get_clean();
 		wp_send_json_success( $result );
 	}
 
@@ -148,6 +151,28 @@ final class Admin {
 		self::respond( Storage::restore( (int) $post['id'], (int) $post['version'], $rev ) );
 	}
 
+	private static function recent(): void {
+		global $wpdb;
+		$list = $wpdb->get_results(
+			$wpdb->prepare(
+				'SELECT s.id, s.title, r.language FROM %i s
+				JOIN %i r ON r.snippet_id = s.id AND r.id = s.draft_id
+				WHERE s.status IN (%s,%s,%s) ORDER BY s.updated_gmt DESC, s.id DESC LIMIT 8',
+				$wpdb->prefix . 'sniptidy_snippets', $wpdb->prefix . 'sniptidy_revisions', 'draft', 'active', 'inactive'
+			)
+		);
+		foreach ( $list as $snippet ) {
+			$lang = isset( self::TYPES[ $snippet->language ] ) ? $snippet->language : 'unknown';
+			$url = add_query_arg( 'id', $snippet->id, admin_url( 'admin.php?page=sniptidy' ) );
+			?>
+			<li><a data-item="<?php echo (int) $snippet->id; ?>" href="<?php echo esc_url( $url ); ?>">
+				<span class="st-recent-title"><?php echo esc_html( $snippet->title ); ?></span>
+				<span class="st-recent-type" data-language="<?php echo esc_attr( $lang ); ?>"><?php echo esc_html( 'unknown' === $lang ? '—' : strtoupper( $lang ) ); ?></span>
+			</a></li>
+			<?php
+		}
+	}
+
 	public static function render(): void {
 		global $wpdb;
 		if ( ! self::allowed() ) {
@@ -181,7 +206,6 @@ final class Admin {
 			echo '</div>';
 			return;
 		}
-		$list = $wpdb->get_results( $wpdb->prepare( 'SELECT id,title FROM %i WHERE status IN (%s,%s,%s) ORDER BY updated_gmt DESC,id DESC LIMIT 8', $wpdb->prefix . 'sniptidy_snippets', 'draft', 'active', 'inactive' ) );
 		$revs = $id ? $wpdb->get_results( $wpdb->prepare( 'SELECT id,revision_no,author_id,created_gmt FROM %i WHERE snippet_id=%d ORDER BY revision_no DESC LIMIT 25', $wpdb->prefix . 'sniptidy_revisions', $id ) ) : array();
 		?>
 		<nav class="st-crumb"><a href="<?php echo esc_url( $url ); ?>"><?php esc_html_e( 'All Snippets', 'sniptidy' ); ?></a> / <?php esc_html_e( 'Draft Editor', 'sniptidy' ); ?></nav>
@@ -193,7 +217,7 @@ final class Admin {
 			<input type="hidden" name="version" value="<?php echo (int) ( $item['lock_version'] ?? 0 ); ?>">
 			<?php Autosave::panel( $id ); ?>
 			<div class="st-fields">
-				<label><?php esc_html_e( 'Title', 'sniptidy' ); ?><input required maxlength="190" placeholder="<?php esc_attr_e( 'Name this snippet', 'sniptidy' ); ?>" name="title" value="<?php echo esc_attr( $item['title'] ?? '' ); ?>"></label>
+				<label><?php esc_html_e( 'Title', 'sniptidy' ); ?><input required maxlength="190" placeholder="<?php esc_attr_e( 'Name This Snippet', 'sniptidy' ); ?>" name="title" value="<?php echo esc_attr( $item['title'] ?? '' ); ?>"></label>
 				<label><?php esc_html_e( 'Language', 'sniptidy' ); ?><select name="language">
 				<?php foreach ( self::TYPES as $key => $mime ) : ?>
 					<option value="<?php echo esc_attr( $key ); ?>" <?php selected( $item['language'] ?? 'css', $key ); ?>><?php echo esc_html( strtoupper( $key ) ); ?></option>
@@ -233,9 +257,7 @@ final class Admin {
 				<?php Placement::fields( $item ); ?>
 				<div class="st-info"><?php esc_html_e( 'Save keeps the live revision unchanged. Switch on to publish the saved revision. Screen rules control visibility only. PHP, JavaScript and XML are draft-only.', 'sniptidy' ); ?></div>
 				<section class="st-card"><h2><?php esc_html_e( 'Recent Snippets', 'sniptidy' ); ?></h2><ul id="sniptidy-recent">
-				<?php foreach ( $list as $snippet ) : ?>
-					<li><a data-item="<?php echo (int) $snippet->id; ?>" href="<?php echo esc_url( add_query_arg( 'id', $snippet->id, $url ) ); ?>"><?php echo esc_html( $snippet->title ); ?></a></li>
-				<?php endforeach; ?>
+				<?php self::recent(); ?>
 				</ul></section>
 			</aside>
 		</form></div>

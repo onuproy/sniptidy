@@ -100,6 +100,7 @@
 				form.elements.version.value = result.data.lock_version;
 				form.querySelector('.st-actions [role=status]').textContent = '';
 				document.getElementById('st-lifecycle').innerHTML = result.data.controls;
+				if (typeof result.data.recent === 'string') document.getElementById('sniptidy-recent').innerHTML = result.data.recent;
 				syncEditor();
 				document.dispatchEvent(new CustomEvent('sniptidy:status', {detail:result.data}));
 			} else await library(location.href);

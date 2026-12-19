@@ -19,9 +19,9 @@ final class Autosave {
 		if ( ! self::allowed() ) {
 			return;
 		}
-		wp_enqueue_script( 'sniptidy-autosave', plugins_url( 'assets/autosave.js', dirname( __DIR__ ) . '/sniptidy.php' ), array( 'sniptidy-admin' ), '0.1.0-alpha.7', true );
+		wp_enqueue_script( 'sniptidy-autosave', plugins_url( 'assets/autosave.js', dirname( __DIR__ ) . '/sniptidy.php' ), array( 'sniptidy-admin' ), '0.1.0-alpha.8', true );
 		wp_localize_script( 'sniptidy-autosave', 'snipRecovery', array(
-			'available' => __( 'A private recovery copy is available.', 'sniptidy' ),
+			'available' => __( 'Private Recovery Copy Available', 'sniptidy' ),
 			'stale'     => __( 'A newer draft exists. Recover the older edits as a new copy.', 'sniptidy' ),
 			'confirm'   => __( 'Replace the text currently in the editor?', 'sniptidy' ),
 			'discard'   => __( 'Discard this recovery copy?', 'sniptidy' ),
@@ -31,9 +31,9 @@ final class Autosave {
 		?>
 		<div id="st-recovery" data-id="<?php echo (int) $id; ?>">
 			<span role="status"></span>
-			<span hidden>
+			<span class="st-recovery-actions" hidden>
 				<button type="button" class="button" id="st-recover"><?php esc_html_e( 'Recover', 'sniptidy' ); ?></button>
-				<button type="button" class="button" id="st-discard"><?php esc_html_e( 'Discard recovery copy', 'sniptidy' ); ?></button>
+				<button type="button" class="button" id="st-discard"><?php esc_html_e( 'Discard Recovery Copy', 'sniptidy' ); ?></button>
 			</span>
 		</div>
 		<?php

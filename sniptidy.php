@@ -1,8 +1,8 @@
 <?php
 /**
  * Plugin Name: SnipTidy
- * Description: Save and restore code drafts without executing them.
- * Version: 0.1.0-alpha.2
+ * Description: Manage drafts and publish validated CSS and footer content.
+ * Version: 0.1.0-alpha.3
  * Requires at least: 6.8
  * Requires PHP: 8.2
  * License: GPL-2.0-or-later
@@ -25,7 +25,11 @@ register_activation_hook(
 	}
 );
 
-// No front-end runtime in this release.
+require_once __DIR__ . '/src/Runtime.php';
+add_action( 'wp_enqueue_scripts', array( Runtime::class, 'load' ) );
+register_deactivation_hook( __FILE__, static function () {
+	update_option( Runtime::OPTION, '1' );
+} );
 add_action(
 	'plugins_loaded',
 	static function () {
@@ -43,7 +47,12 @@ add_action(
 			);
 			return;
 		}
+		require_once __DIR__ . '/src/Lifecycle.php';
+		require_once __DIR__ . '/src/Controls.php';
+		require_once __DIR__ . '/src/Autosave.php';
 		require_once __DIR__ . '/src/Storage.php';
+		Controls::register();
+		Autosave::register();
 		require_once __DIR__ . '/src/Admin.php';
 		require_once __DIR__ . '/src/Library.php';
 		require_once __DIR__ . '/src/Diagnostics.php';

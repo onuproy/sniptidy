@@ -115,7 +115,7 @@ final class Storage {
 			}
 			$revision = array(
 				'snippet_id'       => $id,
-				'revision_no'      => $version + 1,
+				'revision_no'      => ( $current['revision_no'] ?? 0 ) + 1,
 				'language'         => $language,
 				'source'           => $source,
 				'settings_json'    => wp_json_encode( array( 'title' => $title ) ),

@@ -32,7 +32,14 @@ final class Admin {
 					return;
 				}
 				$base = plugin_dir_url( dirname( __DIR__ ) . '/sniptidy.php' );
-				wp_enqueue_style( 'sniptidy-admin', $base . 'assets/admin.css', array(), '0.1.0-alpha.2' );
+				wp_enqueue_style( 'sniptidy-admin', $base . 'assets/admin.css', array(), '0.1.0-alpha.3' );
+				wp_enqueue_script( 'sniptidy-controls', $base . 'assets/controls.js', array(), '0.1.0-alpha.3', true );
+				wp_localize_script( 'sniptidy-controls', 'snipTidyControls', array(
+					'nonce'     => wp_create_nonce( 'sniptidy_draft' ),
+					'confirm'   => __( 'Apply this change to the saved version?', 'sniptidy' ),
+					'saveFirst' => __( 'Save your changes before changing status.', 'sniptidy' ),
+					'error'     => __( 'Status update failed. Reload and try again.', 'sniptidy' ),
+				) );
 				if ( ! isset( $_GET['id'] ) && ! isset( $_GET['new'] ) ) {
 					return;
 				}
@@ -40,7 +47,7 @@ final class Admin {
 					wp_enqueue_script( $parser );
 				}
 				$editor = wp_enqueue_code_editor( array( 'type' => 'text/css' ) );
-				wp_enqueue_script( 'sniptidy-admin', plugins_url( 'assets/admin.js', dirname( __DIR__ ) . '/sniptidy.php' ), $editor ? array( 'code-editor' ) : array(), '0.1.0-alpha.2', true );
+				wp_enqueue_script( 'sniptidy-admin', plugins_url( 'assets/admin.js', dirname( __DIR__ ) . '/sniptidy.php' ), $editor ? array( 'code-editor' ) : array(), '0.1.0-alpha.3', true );
 				wp_localize_script(
 					'sniptidy-admin',
 					'snipTidy',
@@ -51,6 +58,7 @@ final class Admin {
 						'saved'   => __( 'Draft saved. No code was run.', 'sniptidy' ),
 						'unavailable' => __( 'Syntax check unavailable', 'sniptidy' ),
 						'clear' => __( 'No issues reported', 'sniptidy' ),
+						'missingValue' => __( 'Add a CSS value after the colon and close the rule with }.', 'sniptidy' ),
 						'checking' => __( 'Checking…', 'sniptidy' ),
 						'pending' => __( 'Saving draft…', 'sniptidy' ),
 						'dirty'   => __( 'Unsaved changes', 'sniptidy' ),
@@ -78,7 +86,15 @@ final class Admin {
 		if ( is_wp_error( $result ) ) {
 			wp_send_json_error( $result->get_error_message(), $result->get_error_data()['status'] ?? 500 );
 		}
+		ob_start();
+		self::actions( $result );
+		$result['controls'] = ob_get_clean();
 		wp_send_json_success( $result );
+	}
+
+	private static function actions( array $item ): void {
+		echo '<strong data-status="' . esc_attr( $item['status'] ) . '">' . esc_html( ucfirst( $item['status'] ) ) . '</strong> ';
+		Controls::buttons( $item['id'], $item['lock_version'], $item['status'], $item['language'], $item['draft_id'] !== $item['active_id'] );
 	}
 
 	public static function save(): void {
@@ -121,20 +137,26 @@ final class Admin {
 			<a class="button button-primary" href="<?php echo esc_url( add_query_arg( 'new', 1, $url ) ); ?>"><?php esc_html_e( '+ New draft', 'sniptidy' ); ?></a>
 		</header>
 		<?php
+		Controls::panel();
 		if ( ! $editing ) {
 			Library::render();
 			echo '</div>';
 			return;
 		}
-		$list = $wpdb->get_results( $wpdb->prepare( 'SELECT id,title FROM %i ORDER BY updated_gmt DESC,id DESC LIMIT 50', $wpdb->prefix . 'sniptidy_snippets' ) );
+		$list = $wpdb->get_results( $wpdb->prepare( 'SELECT id,title FROM %i WHERE status IN (%s,%s,%s) ORDER BY updated_gmt DESC,id DESC LIMIT 8', $wpdb->prefix . 'sniptidy_snippets', 'draft', 'active', 'inactive' ) );
 		$revs = $id ? $wpdb->get_results( $wpdb->prepare( 'SELECT id,revision_no,author_id,created_gmt FROM %i WHERE snippet_id=%d ORDER BY revision_no DESC LIMIT 25', $wpdb->prefix . 'sniptidy_revisions', $id ) ) : array();
 		?>
 		<nav class="st-crumb"><a href="<?php echo esc_url( $url ); ?>"><?php esc_html_e( 'Library', 'sniptidy' ); ?></a> / <?php esc_html_e( 'Draft editor', 'sniptidy' ); ?></nav>
+		<?php if ( $id && in_array( $item['status'], array( 'trash', 'archived' ), true ) ) : ?>
+			<div class="st-card"><?php echo esc_html( $item['title'] ); ?> · <?php self::actions( $item ); ?></div></div>
+			<?php return; ?>
+		<?php endif; ?>
 		<form id="sniptidy-form" class="st-layout" method="post">
 			<section class="st-card">
 			<?php wp_nonce_field( 'sniptidy_draft', 'nonce', false ); ?>
 			<input type="hidden" name="id" value="<?php echo (int) $id; ?>">
 			<input type="hidden" name="version" value="<?php echo (int) ( $item['lock_version'] ?? 0 ); ?>">
+			<?php Autosave::panel( $id ); ?>
 			<div class="st-fields">
 				<label><?php esc_html_e( 'Title', 'sniptidy' ); ?><input required maxlength="190" name="title" value="<?php echo esc_attr( $item['title'] ?? '' ); ?>"></label>
 				<label><?php esc_html_e( 'Language', 'sniptidy' ); ?><select name="language">
@@ -155,7 +177,8 @@ final class Admin {
 			<div class="st-actions"><button type="submit" class="button button-primary"><?php esc_html_e( 'Save draft', 'sniptidy' ); ?></button> <span role="status"></span></div>
 			</section>
 			<aside>
-				<div class="st-info"><?php esc_html_e( 'Drafts only. Saving and restoring never run code.', 'sniptidy' ); ?></div>
+				<div class="st-card" id="st-lifecycle"><?php if ( $id ) { self::actions( $item ); } else { esc_html_e( 'Save a draft to see publishing options.', 'sniptidy' ); } ?></div>
+				<div class="st-info"><?php esc_html_e( 'Save keeps the live revision unchanged. Activate basic CSS sitewide or text and simple HTML in the footer. PHP, JavaScript and XML are draft-only.', 'sniptidy' ); ?></div>
 				<section class="st-card">
 					<h2><?php esc_html_e( 'Restore as draft', 'sniptidy' ); ?></h2>
 					<div id="sniptidy-history">

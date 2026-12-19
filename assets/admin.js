@@ -3,7 +3,7 @@
 	const form = document.getElementById('sniptidy-form');
 	if (!form) return;
 	const fields = form.elements;
-	const messages = form.querySelector('[role=status]');
+	const messages = form.querySelector('.st-actions [role=status]');
 	const versions = document.getElementById('sniptidy-history');
 	const editor = snipTidy.editor && window.wp?.codeEditor && wp.codeEditor.initialize(fields.source, {
 		codemirror: { mode: snipTidy.types[fields.language.value], lint: false }
@@ -182,7 +182,15 @@
 			controller = new AbortController();
 			const code = source();
 			try {
-				const issues = await inspect(language, code, controller.signal);
+				const reports = await inspect(language, code, controller.signal);
+				if (language === 'css' && code.trimEnd().endsWith(':')) {
+					for (const report of reports) {
+						if (/unexpected token 'null'/i.test(report.message)) report.message = snipTidy.missingValue;
+					}
+				}
+				const issues = Array.from(new Map(reports.map(issue =>
+					[[issue.line, issue.column, issue.message].join('|'), issue]
+				)).values());
 				if (current !== generation) return;
 				diagnostics.textContent = issues.length ? '' : snipTidy.clear;
 				const lines = code.split('\n');
@@ -195,7 +203,7 @@
 					link.textContent = '× ' + (line + 1) + ':' + (ch + 1) + ' — ' + issue.message;
 					if (editor && lines[line].length) {
 						const start = Math.min(ch, lines[line].length - 1);
-						marks.push(editor.markText({ line, ch: start }, { line, ch: start + 1 }, { css: 'text-decoration: underline wavy #b32d2e' }));
+						marks.push(editor.markText({ line, ch: start }, { line, ch: start + 1 }, { css: 'text-decoration: underline wavy #ff9287' }));
 					}
 					link.onclick = () => {
 						if (editor) {
@@ -225,6 +233,7 @@
 	const changed = () => {
 		if (editor) offer.replaceChildren();
 		dirty = true;
+		document.dispatchEvent(new Event('sniptidy:changed'));
 		schedule();
 		buttons();
 		messages.textContent = snipTidy.dirty;
@@ -258,7 +267,9 @@
 				return;
 			}
 			const item = result.data;
+			const previousId = Number(fields.id.value);
 			fields.id.value = item.id;
+			document.getElementById('st-lifecycle').innerHTML = item.controls;
 			fields.version.value = item.lock_version;
 			fields.title.value = item.title;
 			if (revision) {
@@ -288,10 +299,11 @@
 				button.type = 'button';
 				button.className = 'button';
 				button.dataset.rev = item.draft_id;
-				button.textContent = 'v' + item.revision_no;
+				button.textContent = 'v' + item.revision_no + ' · ' + item.updated_gmt + ' UTC';
 				versions.prepend(button);
 			}
 			dirty = false;
+			document.dispatchEvent(new CustomEvent('sniptidy:saved', { detail: { previousId } }));
 			messages.textContent = snipTidy.saved;
 		} catch {
 			messages.textContent = snipTidy.error;
@@ -302,6 +314,35 @@
 			buttons();
 		}
 	};
+	window.snipTidyDraft = {
+		read: () => ({
+			id: Number(fields.id.value), version: Number(fields.version.value),
+			title: fields.title.value, language: fields.language.value, source: source()
+		}),
+		apply: (copy, asCopy) => {
+			if (asCopy) {
+				fields.id.value = fields.version.value = '0';
+				versions.replaceChildren();
+				document.getElementById('st-lifecycle').replaceChildren();
+				const url = new URL(location.href);
+				url.searchParams.delete('id');
+				url.searchParams.set('new', '1');
+				history.replaceState(null, '', url);
+			}
+			fields.title.value = copy.title;
+			fields.language.value = copy.language;
+			area.value = copy.source;
+			if (editor) {
+				editor.setOption('mode', snipTidy.types[copy.language]);
+				editor.setValue(copy.source);
+			} else remember();
+			changed();
+		},
+		isBusy: () => busy,
+		isDirty: () => dirty,
+		notice: message => { messages.textContent = message; }
+	};
+	document.dispatchEvent(new Event('sniptidy:ready'));
 	form.onsubmit = event => { event.preventDefault(); request(); };
 	versions.onclick = event => {
 		if (event.target.dataset.rev) request(event.target.dataset.rev);

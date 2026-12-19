@@ -2,7 +2,7 @@
 
 A free, open-source WordPress code snippet manager in development.
 
-## Alpha 9 — CSS priority and draft review
+## Alpha 10 — snippet IDs, direct editing and CSS priority
 
 On a disposable single-site WordPress installation, activate SnipTidy and open **SnipTidy** in wp-admin. Administrators with both manage_options and edit_plugins can save PHP, CSS, JavaScript, HTML, XML and plain text drafts. Pick an earlier revision to restore it as a new draft. An outdated save is rejected so another editor’s changes are not silently overwritten.
 

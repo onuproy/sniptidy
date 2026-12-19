@@ -329,3 +329,11 @@ dialog.st-review label select:focus {
  .st-app :is(.st-fields,.st-filters,.st-placement) :is(input:not([type=radio]),select):focus,
 dialog.st-review label select:focus { outline:2px solid Highlight; }
 }
+
+.st-table .st-snippet-id { width:1%; white-space:nowrap; color:#52667b; font:500 13px/1.4 monospace; }
+.st-table .st-open-snippet { display:inline-flex; align-items:center; gap:12px; min-width:130px; max-width:100%; min-height:38px; }
+.st-open-snippet > span:first-child { min-width:0; }
+.st-open-snippet .st-edit-label { display:inline-flex; align-items:center; gap:5px; flex:none; min-height:32px; padding:0 10px; color:#075f55; background:#e9f7f4; border:1px solid #b9dfd7; border-radius:7px; font:600 13px/1.3 "Segoe UI",sans-serif; }
+.st-edit-label .dashicons { width:16px; height:16px; font-size:16px; }
+.st-open-snippet:is(:hover,:focus-visible) .st-edit-label { background:#08685d; color:#fff; border-color:#08685d; }
+@media(max-width:782px) { .st-table .st-open-snippet { min-height:44px; } .st-open-snippet .st-edit-label { min-height:40px; } }

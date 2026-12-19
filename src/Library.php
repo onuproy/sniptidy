@@ -130,14 +130,24 @@ final class Library {
 		<div class="st-scroll">
 			<table class="st-table">
 				<thead><tr>
-					<?php foreach ( array( __( 'Title', 'sniptidy' ), __( 'Language', 'sniptidy' ), __( 'Status', 'sniptidy' ), __( 'Created By', 'sniptidy' ), __( 'Last Edited By', 'sniptidy' ), __( 'Revisions', 'sniptidy' ), __( 'Actions', 'sniptidy' ) ) as $label ) : ?>
+					<?php foreach ( array( __( 'ID', 'sniptidy' ), __( 'Title', 'sniptidy' ), __( 'Language', 'sniptidy' ), __( 'Status', 'sniptidy' ), __( 'Created By', 'sniptidy' ), __( 'Last Edited By', 'sniptidy' ), __( 'Revisions', 'sniptidy' ), __( 'Actions', 'sniptidy' ) ) as $label ) : ?>
 						<th scope="col"><?php echo esc_html( $label ); ?></th>
 					<?php endforeach; ?>
 				</tr></thead>
 				<tbody>
 				<?php foreach ( $rows as $item ) : ?>
 					<tr>
-						<th scope="row"><a href="<?php echo esc_url( add_query_arg( 'id', $item->id, $url ) ); ?>"><?php echo esc_html( '' !== $item->title ? $item->title : __( 'Untitled', 'sniptidy' ) ); ?></a></th>
+						<td class="st-snippet-id">#<?php echo (int) $item->id; ?></td>
+						<th scope="row">
+							<?php $locked = in_array( $item->status, array( 'archived', 'trash' ), true ); ?>
+							<a class="st-open-snippet" href="<?php echo esc_url( add_query_arg( 'id', $item->id, $url ) ); ?>">
+								<span><?php echo esc_html( '' !== $item->title ? $item->title : __( 'Untitled', 'sniptidy' ) ); ?></span>
+								<span class="st-edit-label">
+									<span class="dashicons <?php echo $locked ? 'dashicons-visibility' : 'dashicons-edit'; ?>" aria-hidden="true"></span>
+									<?php echo $locked ? esc_html__( 'View', 'sniptidy' ) : esc_html__( 'Edit', 'sniptidy' ); ?>
+								</span>
+							</a>
+						</th>
 						<td><span class="st-lang"><?php echo esc_html( $languages[ $item->language ] ?? '—' ); ?></span></td>
 						<td>
 							<span class="st-status st-status-<?php echo esc_attr( $item->status ); ?>"><?php echo esc_html( $tabs[ $item->status ] ); ?></span>

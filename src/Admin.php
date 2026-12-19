@@ -43,8 +43,8 @@ final class Admin {
 					return;
 				}
 				$base = plugin_dir_url( dirname( __DIR__ ) . '/sniptidy.php' );
-				wp_enqueue_style( 'sniptidy-admin', $base . 'assets/admin.css', array(), '0.1.0-alpha.9' );
-				wp_enqueue_script( 'sniptidy-controls', $base . 'assets/controls.js', array(), '0.1.0-alpha.9', true );
+				wp_enqueue_style( 'sniptidy-admin', $base . 'assets/admin.css', array(), '0.1.0-alpha.10' );
+				wp_enqueue_script( 'sniptidy-controls', $base . 'assets/controls.js', array(), '0.1.0-alpha.10', true );
 				wp_localize_script( 'sniptidy-controls', 'snipTidyControls', array(
 					'nonce'     => wp_create_nonce( 'sniptidy_draft' ),
 					'cancel' => __( 'Cancel', 'sniptidy' ),
@@ -62,9 +62,9 @@ final class Admin {
 					wp_enqueue_script( $parser );
 				}
 				$editor = wp_enqueue_code_editor( array( 'type' => 'text/css' ) );
-				wp_enqueue_script( 'sniptidy-admin', plugins_url( 'assets/admin.js', dirname( __DIR__ ) . '/sniptidy.php' ), $editor ? array( 'code-editor' ) : array(), '0.1.0-alpha.9', true );
-				wp_enqueue_style( 'sniptidy-review', $base . 'assets/review.css', array( 'sniptidy-admin' ), '0.1.0-alpha.9' );
-				wp_enqueue_script( 'sniptidy-review', $base . 'assets/review.js', array( 'wp-i18n', 'sniptidy-admin', 'sniptidy-controls' ), '0.1.0-alpha.9', true );
+				wp_enqueue_script( 'sniptidy-admin', plugins_url( 'assets/admin.js', dirname( __DIR__ ) . '/sniptidy.php' ), $editor ? array( 'code-editor' ) : array(), '0.1.0-alpha.10', true );
+				wp_enqueue_style( 'sniptidy-review', $base . 'assets/review.css', array( 'sniptidy-admin' ), '0.1.0-alpha.10' );
+				wp_enqueue_script( 'sniptidy-review', $base . 'assets/review.js', array( 'wp-i18n', 'sniptidy-admin', 'sniptidy-controls' ), '0.1.0-alpha.10', true );
 				wp_localize_script(
 					'sniptidy-admin',
 					'snipTidy',

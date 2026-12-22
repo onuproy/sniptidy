@@ -78,8 +78,46 @@ add_filter('plugin_action_links_'.plugin_basename(__FILE__),static function($lin
 	return $links;
 });
 add_action( 'wp', array( Runtime::class, 'load' ), 1 );
+
+// SnipTidy beta.1 (PERF-06): daily cleanup keeps the custom tables bounded.
+// Removes recovery copies older than 7 days and plain create/edit log rows older than 180 days.
+// Revisions, publish events and recovery incidents are never removed.
+add_action( 'sniptidy_cleanup', static function () {
+	global $wpdb;
+	if ( ! Schema::ready() ) {
+		return;
+	}
+	// phpcs:disable WordPress.DB.DirectDatabaseQuery -- Bounded cleanup of the plugin's own custom tables.
+	$wpdb->query( $wpdb->prepare( 'DELETE FROM %i WHERE saved_gmt < %s', $wpdb->prefix . 'sniptidy_autosaves', gmdate( 'Y-m-d H:i:s', time() - 7 * DAY_IN_SECONDS ) ) );
+	$wpdb->query( $wpdb->prepare( "DELETE FROM %i WHERE event_type IN ('create','edit') AND created_gmt < %s LIMIT 5000", $wpdb->prefix . 'sniptidy_events', gmdate( 'Y-m-d H:i:s', time() - 180 * DAY_IN_SECONDS ) ) );
+	// phpcs:enable WordPress.DB.DirectDatabaseQuery
+} );
+add_action( 'admin_init', static function () {
+	if ( ! wp_next_scheduled( 'sniptidy_cleanup' ) ) {
+		wp_schedule_event( time() + HOUR_IN_SECONDS, 'daily', 'sniptidy_cleanup' );
+	}
+	// SnipTidy beta.1 (PERF-01): once per validator version, stamp live revisions that still pass validation,
+	// so visitors never pay for re-validation. Unstamped (failing) revisions keep the old per-request check and recovery.
+	if ( SNIPTIDY_VALIDATOR === get_option( 'sniptidy_validator_stamped' ) || ! Schema::ready() || ! current_user_can( 'manage_options' ) ) {
+		return;
+	}
+	global $wpdb;
+	// phpcs:disable WordPress.DB.DirectDatabaseQuery -- One-time stamp of the plugin's own custom table.
+	$rows = $wpdb->get_results( $wpdb->prepare(
+		"SELECT r.id, r.language, r.source FROM %i s INNER JOIN %i r ON r.id = s.active_id AND r.snippet_id = s.id WHERE s.status = 'active' AND ( r.validator_version IS NULL OR r.validator_version <> %s )",
+		$wpdb->prefix . 'sniptidy_snippets', $wpdb->prefix . 'sniptidy_revisions', SNIPTIDY_VALIDATOR
+	) );
+	foreach ( $rows ?: array() as $row ) {
+		if ( true === Runtime::validate( $row->language, $row->source ) ) {
+			$wpdb->update( $wpdb->prefix . 'sniptidy_revisions', array( 'validator_version' => SNIPTIDY_VALIDATOR, 'checked_gmt' => current_time( 'mysql', true ) ), array( 'id' => (int) $row->id ) );
+		}
+	}
+	// phpcs:enable WordPress.DB.DirectDatabaseQuery
+	update_option( 'sniptidy_validator_stamped', SNIPTIDY_VALIDATOR, false );
+} );
 register_deactivation_hook( __FILE__, static function () {
 	wp_unschedule_hook( 'sniptidy_purge_boundary' );
+	wp_unschedule_hook( 'sniptidy_cleanup' );
 	update_option( Runtime::OPTION, '1' );
 } );
 add_action(

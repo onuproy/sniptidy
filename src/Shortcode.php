@@ -62,7 +62,7 @@ final class Shortcode {
 
 		$row = $wpdb->get_row(
 			$wpdb->prepare(
-				"SELECT s.id AS snippet_id, s.lock_version, r.id, r.language, r.source, r.settings_json FROM %i s
+				"SELECT s.id AS snippet_id, s.lock_version, r.id, r.language, r.source, r.settings_json, r.validator_version FROM %i s
 				INNER JOIN %i r ON r.id = s.active_id AND r.snippet_id = s.id
 				WHERE s.id = %d AND s.status = 'active' AND r.language IN ('text','html','php')",
 				$wpdb->prefix . 'sniptidy_snippets', $wpdb->prefix . 'sniptidy_revisions', (int) $id

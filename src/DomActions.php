@@ -143,10 +143,11 @@ JS;
 		}
 		$js = preg_replace('/[\\t\\r\\n]+/', ' ', $js) ?? $js;
 		if ( '' === $nonce && ( doing_action('wp_footer') || doing_action('wp_body_open') ) ) {
+			// SnipTidy beta.1: global renamed from snipTidyRun146 (no version number in a public name).
 			static $sent = false;
-			$init = $sent ? '' : 'window.snipTidyRun146 = ' . $js . ';';
+			$init = $sent ? '' : 'window.snipTidyRun = ' . $js . ';';
 			$sent = true;
-			$script = $init . 'window.snipTidyRun146(...' . $data . ');';
+			$script = $init . 'window.snipTidyRun(...' . $data . ');';
 			if ( $print ) {
 				wp_print_inline_script_tag( $script );
 				return '';

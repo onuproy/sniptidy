@@ -408,7 +408,10 @@ final class Runtime {
 			if ( ! Placement::matches( $rules ) ) {
 				return null;
 			}
-			if ( true !== self::validate( $row->language, $row->source ) ) {
+			// SnipTidy beta.1 (PERF-01): a revision stamped with the current validator version was already
+			// validated at publish time (or by the admin backfill). Revisions never change after they are written.
+			$stamped = isset( $row->validator_version ) && SNIPTIDY_VALIDATOR === (string) $row->validator_version;
+			if ( ! $stamped && true !== self::validate( $row->language, $row->source ) ) {
 				Recovery::fail( $row, 'invalid_source' );
 				return null;
 			}
@@ -426,11 +429,26 @@ final class Runtime {
 				if ( has_filter( 'esc_html' ) || has_filter( 'home_url' ) || has_filter( 'option_blogname' ) ) {
 					return self::formatted( 'php', $row->source );
 				}
-				$key = hash( 'sha256', serialize( array( 'text-v1', get_current_blog_id(), $row->id, $row->source, get_bloginfo('name'), home_url(), get_locale() ) ) );
+				$key = hash( 'sha256', serialize( array( 'text-v1', get_current_blog_id(), $row->id, $row->source, get_bloginfo('name'), home_url(), get_locale() ) ) ); // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.serialize_serialize -- Only used to build a cache key.
 				$value = wp_cache_get( $key, 'sniptidy_php' );
 				if ( ! is_string( $value ) ) {
 					$value = self::formatted( 'php', $row->source );
 					wp_cache_set( $key, $value, 'sniptidy_php', 300 );
+				}
+				return $value;
+			}
+			// SnipTidy beta.1 (PERF-02): revisions are immutable, so the filtered HTML/text of a revision can be
+			// reused across requests. Keyed by revision, source hash and validator version. Cached for one week.
+			if ( isset( $row->id ) && in_array( $row->language, array( 'html', 'text' ), true ) ) {
+				$key = 'sniptidy_o_' . md5( wp_json_encode( array( SNIPTIDY_VALIDATOR, get_current_blog_id(), (int) $row->id, $row->language, md5( $row->source ) ) ) );
+				$value = wp_using_ext_object_cache() ? wp_cache_get( $key, 'sniptidy' ) : get_transient( $key );
+				if ( ! is_string( $value ) ) {
+					$value = self::formatted( $row->language, $row->source );
+					if ( wp_using_ext_object_cache() ) {
+						wp_cache_set( $key, $value, 'sniptidy', WEEK_IN_SECONDS );
+					} else {
+						set_transient( $key, $value, WEEK_IN_SECONDS );
+					}
 				}
 				return $value;
 			}
@@ -455,7 +473,7 @@ final class Runtime {
 		global $wpdb;
 		$rows = $wpdb->get_results(
 			$wpdb->prepare(
-				"SELECT s.id AS snippet_id, s.lock_version, r.id, r.language, r.source, r.settings_json FROM %i s INNER JOIN %i r ON r.id=s.active_id AND r.snippet_id=s.id
+				"SELECT s.id AS snippet_id, s.lock_version, r.id, r.language, r.source, r.settings_json, r.validator_version FROM %i s INNER JOIN %i r ON r.id=s.active_id AND r.snippet_id=s.id
 				WHERE s.status='active' ORDER BY s.id",
 				$wpdb->prefix . 'sniptidy_snippets', $wpdb->prefix . 'sniptidy_revisions'
 			)
@@ -573,6 +591,17 @@ final class Runtime {
 			return ( PHP_OUTPUT_HANDLER_START | PHP_OUTPUT_HANDLER_FINAL ) === $phase && strlen( $html ) < 2097152
 				? $filter( $html ) : $html;
 		}, 2097152 );
+		// SnipTidy beta.1 (PERF-05): the buffer is only a fallback for templates that skip wp_head/wp_footer.
+		// When the theme runs the hook that the pending styles need, stop buffering so the page streams again.
+		$level = ob_get_level();
+		$release = static function () use ( $level, $styles ): void {
+			if ( ob_get_level() !== $level || ( ! empty( $styles['footer'] ) && ! did_action( 'wp_footer' ) ) || ! did_action( 'wp_head' ) ) {
+				return;
+			}
+			ob_end_flush();
+		};
+		add_action( 'wp_head', $release, PHP_INT_MAX );
+		add_action( 'wp_footer', $release, PHP_INT_MAX );
 	}
 
 	private static function complete_document( string $html, array $styles ): string {

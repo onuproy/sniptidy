@@ -89,6 +89,10 @@ final class Lifecycle {
 					return is_wp_error( $valid ) ? $valid : self::failure();
 				}
 				$active = $row['draft_id'];
+				// SnipTidy beta.1 (PERF-01): remember the verdict so front-end requests skip re-validation.
+				if ( false === $wpdb->update( $prefix . 'revisions', array( 'validator_version' => SNIPTIDY_VALIDATOR, 'checked_gmt' => current_time( 'mysql', true ) ), array( 'id' => $active, 'snippet_id' => $id ) ) ) {
+					return self::failure();
+				}
 			}
 
 			$now = current_time( 'mysql', true );

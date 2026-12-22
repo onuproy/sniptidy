@@ -18,7 +18,7 @@ function sniptidy_uninstall_site(): void {
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.DirectDatabaseQuery.SchemaChange -- Removing the plugin's own custom tables on uninstall.
 		$wpdb->query( $wpdb->prepare( 'DROP TABLE IF EXISTS %i', $wpdb->prefix . 'sniptidy_' . $suffix ) );
 	}
-	foreach ( array( 'sniptidy_schema_version', 'sniptidy_emergency', 'sniptidy_breakpoint', 'sniptidy_pause_only', 'sniptidy_reactivated' ) as $option ) {
+	foreach ( array( 'sniptidy_schema_version', 'sniptidy_emergency', 'sniptidy_breakpoint', 'sniptidy_pause_only', 'sniptidy_reactivated', 'sniptidy_validator_stamped' ) as $option ) {
 		delete_option( $option );
 	}
 	// Cached output and verdicts (see Runtime::output()).

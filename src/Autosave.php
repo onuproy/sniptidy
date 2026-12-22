@@ -4,6 +4,11 @@ declare(strict_types=1);
 
 namespace SnipTidy;
 
+// SnipTidy beta.1: block direct file access (WordPress.org guideline).
+defined( 'ABSPATH' ) || exit;
+
+// phpcs:disable WordPress.DB.DirectDatabaseQuery -- SnipTidy stores snippets in its own transactional custom tables; WordPress has no API or cache for them. All values go through $wpdb->prepare().
+
 use WP_Error;
 
 final class Autosave {
@@ -39,7 +44,7 @@ final class Autosave {
 	}
 
 	public static function request(): void {
-		if ( 'POST' !== ( $_SERVER['REQUEST_METHOD'] ?? '' ) || ! self::allowed() || ! check_ajax_referer( 'sniptidy_draft', 'nonce', false ) ) {
+		if ( 'POST' !== Runtime::method() || ! self::allowed() || ! check_ajax_referer( 'sniptidy_draft', 'nonce', false ) ) {
 			wp_send_json_error( __( 'Permission denied.', 'sniptidy' ), 403 );
 		}
 		$result = self::process( wp_unslash( $_POST ) );

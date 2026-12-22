@@ -9,21 +9,24 @@ declare(strict_types=1);
 
 namespace SnipTidy;
 
+// SnipTidy beta.1: block direct file access (WordPress.org guideline).
+defined( 'ABSPATH' ) || exit;
+
 final class Diagnostics {
 	public static function register(): void {
 		add_action( 'wp_ajax_sniptidy_check', array( self::class, 'check' ) );
 	}
 
 	public static function check(): void {
-		if ( 'POST' !== ( $_SERVER['REQUEST_METHOD'] ?? '' ) || ! current_user_can( 'manage_options' ) || ! current_user_can( 'edit_plugins' ) || ! check_ajax_referer( 'sniptidy_draft', 'nonce', false ) ) {
+		if ( 'POST' !== Runtime::method() || ! current_user_can( 'manage_options' ) || ! current_user_can( 'edit_plugins' ) || ! check_ajax_referer( 'sniptidy_draft', 'nonce', false ) ) {
 			wp_send_json_error( __( 'Permission denied.', 'sniptidy' ), 403 );
 		}
-		$lang   = $_POST['language'] ?? null;
-		$source = $_POST['source'] ?? null;
+		$lang   = isset( $_POST['language'] ) && is_string( $_POST['language'] ) ? sanitize_key( wp_unslash( $_POST['language'] ) ) : null;
+		// Source code is checked verbatim and never stored or printed here, so it is unslashed but not sanitized.
+		$source = isset( $_POST['source'] ) && is_string( $_POST['source'] ) ? wp_unslash( $_POST['source'] ) : null; // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized
 		if ( ! in_array( $lang, array( 'php', 'xml', 'css', 'js', 'html' ), true ) || ! is_string( $source ) ) {
 			wp_send_json_error( __( 'Expected CSS, PHP, JS, HTML or XML source.', 'sniptidy' ), 400 );
 		}
-		$source = wp_unslash( $source );
 		if ( strlen( $source ) > 262144 || ! preg_match( '//u', $source ) ) {
 			wp_send_json_error( __( 'Expected UTF-8 up to 256 KiB.', 'sniptidy' ), 400 );
 		}

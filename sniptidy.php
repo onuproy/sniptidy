@@ -1,9 +1,11 @@
 <?php
 /**
  * Plugin Name: SnipTidy
- * Description: Manage versioned snippets, test private previews and publish validated output with conditional placement and automatic recovery.
- * Version: 0.1.0-alpha.14.6.7
- * Author: SnipTidy Contributors
+ * Plugin URI: https://onuproy.dev/
+ * Description: Safe, versioned CSS, HTML and text snippets with drafts, private preview, placement rules and one-click Emergency Stop.
+ * Version: 0.1.0-beta.1
+ * Author: Onup Roy
+ * Author URI: https://onuproy.dev/
  * Requires at least: 6.8
  * Requires PHP: 8.2
  * License: GPL-2.0-or-later
@@ -14,6 +16,11 @@
 namespace SnipTidy;
 
 defined( 'ABSPATH' ) || exit;
+
+// SnipTidy beta.1: one version constant for every asset handle (was hard-coded in 6 places).
+const SNIPTIDY_VERSION = '0.1.0-beta.1';
+// SnipTidy beta.1: bumped when validation rules change, so cached verdicts and output are rebuilt.
+const SNIPTIDY_VALIDATOR = '2';
 
 require_once __DIR__ . '/src/Schema.php';
 
@@ -38,6 +45,8 @@ require_once __DIR__ . '/src/PhpOutput.php';
 require_once __DIR__ . '/src/Runtime.php';
 require_once __DIR__ . '/src/Recovery.php';
 Shortcode::register();
+// LiteSpeed Cache integration: litespeed_purge_* are that plugin's public action names, so they cannot carry the sniptidy prefix.
+// phpcs:disable WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound
 add_action( 'sniptidy_purge_boundary', static function () { do_action( 'litespeed_purge_all' ); } );
 add_action( 'sniptidy_output_changed', static function ( $placements ) {
 	foreach ( array_filter( $placements ) as $placement ) {
@@ -56,10 +65,11 @@ add_action( 'sniptidy_output_changed', static function ( $placements ) {
 add_action( 'update_option_sniptidy_emergency', static function () { do_action( 'litespeed_purge_all' ); } );
 add_action( 'add_option_sniptidy_emergency', static function () { do_action( 'litespeed_purge_all' ); } );
 add_action( 'update_option_sniptidy_breakpoint', static function () { do_action( 'litespeed_purge_all' ); } );
+// phpcs:enable WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound
 add_filter('plugin_action_links_'.plugin_basename(__FILE__),static function($links) {
 	if (current_user_can('manage_options') && current_user_can('edit_plugins')) {
-		$links[]='<a href="'.esc_url(admin_url('admin.php?page=sniptidy')).'">Snippets</a>';
-		$links[]='<a href="'.esc_url(admin_url('admin.php?page=sniptidy-settings')).'">Settings</a>';
+		$links[]='<a href="'.esc_url(admin_url('admin.php?page=sniptidy')).'">'.esc_html__( 'Snippets', 'sniptidy' ).'</a>';
+		$links[]='<a href="'.esc_url(admin_url('admin.php?page=sniptidy-settings')).'">'.esc_html__( 'Settings', 'sniptidy' ).'</a>';
 	}
 	return $links;
 });
@@ -108,9 +118,13 @@ add_action(
 		Preferences::register();
 		Controls::register();
 		add_action( 'admin_notices', static function () {
-			if (isset($_GET['st_expired']) && current_user_can('manage_options')) echo '<div class="notice notice-error"><p>Session expired. Reload the page and try again.</p></div>';
-			if ( defined('DISALLOW_FILE_EDIT') && DISALLOW_FILE_EDIT && current_user_can('manage_options') ) {
-				echo '<div class="notice notice-warning"><p>DISALLOW_FILE_EDIT is enabled. SnipTidy editing requires the edit_plugins permission. Administrators can still pause all output from the Dashboard.</p></div>';
+			// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Display-only flag set by our own redirect.
+			if (isset($_GET['st_expired']) && current_user_can('manage_options')) echo '<div class="notice notice-error"><p>' . esc_html__( 'Session expired. Reload the page and try again.', 'sniptidy' ) . '</p></div>';
+			// SnipTidy beta.1: show this only on SnipTidy screens and the Dashboard, not on every admin page.
+			$screen = get_current_screen();
+			$ours = $screen && ( 'dashboard' === $screen->id || str_contains( (string) $screen->id, 'sniptidy' ) );
+			if ( $ours && defined('DISALLOW_FILE_EDIT') && DISALLOW_FILE_EDIT && current_user_can('manage_options') ) {
+				echo '<div class="notice notice-warning"><p>' . esc_html__( 'DISALLOW_FILE_EDIT is enabled. SnipTidy editing requires the edit_plugins permission. Administrators can still pause all output from the Dashboard.', 'sniptidy' ) . '</p></div>';
 			}
 		} );
 		Autosave::register();

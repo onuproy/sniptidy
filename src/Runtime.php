@@ -4,8 +4,18 @@ declare(strict_types=1);
 
 namespace SnipTidy;
 
+// SnipTidy beta.1: block direct file access (WordPress.org guideline).
+defined( 'ABSPATH' ) || exit;
+
+// phpcs:disable WordPress.DB.DirectDatabaseQuery -- SnipTidy stores snippets in its own transactional custom tables; WordPress has no API or cache for them. All values go through $wpdb->prepare().
+
 final class Runtime {
 	public const OPTION = 'sniptidy_emergency';
+
+	/** SnipTidy beta.1: sanitized request method (WordPress.org input-sanitizing rule). */
+	public static function method(): string {
+		return isset( $_SERVER['REQUEST_METHOD'] ) ? strtoupper( sanitize_key( wp_unslash( $_SERVER['REQUEST_METHOD'] ) ) ) : '';
+	}
 
 	public static function emergency(): bool {
 		return ( defined( 'SNIPTIDY_SAFE_MODE' ) && SNIPTIDY_SAFE_MODE )
@@ -464,7 +474,7 @@ final class Runtime {
 			if ( 'css' === $row->language ) {
 				$compact = self::compact_css( $row->source );
 				$css = $query ? '@media ' . $query . ' {' . $compact . '}' : $compact;
-				wp_register_style( $handle, false, array(), null );
+				wp_register_style( $handle, false, array(), SNIPTIDY_VERSION );
 				wp_add_inline_style( $handle, $css );
 				$styles[ $rules['position'] ][ $handle ] = array( $css, $revision );
 				if ( 'head' === $rules['position'] ) {
@@ -485,7 +495,7 @@ final class Runtime {
 			}
 			if ( $query ) {
 				$hide = 'mobile' === $rules['device'] ? self::media( 'desktop' ) : self::media( 'mobile' );
-				wp_register_style( $handle, false, array(), null );
+				wp_register_style( $handle, false, array(), SNIPTIDY_VERSION );
 				wp_enqueue_style( $handle );
 				wp_add_inline_style( $handle, '@media ' . $hide . ' {#' . $handle . '{display:none!important}}' );
 			}
@@ -526,7 +536,7 @@ final class Runtime {
 
 	// Standalone landing pages may exit before WordPress includes a theme template.
 	private static function watch_template( array $styles ): void {
-		if ( 'GET' !== ( $_SERVER['REQUEST_METHOD'] ?? '' ) || is_preview() || is_robots() || is_favicon() ) {
+		if ( 'GET' !== Runtime::method() || is_preview() || is_robots() || is_favicon() ) {
 			return;
 		}
 		$filter = static function ( string $html ) use ( $styles ): string {

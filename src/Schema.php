@@ -9,6 +9,11 @@ declare(strict_types=1);
 
 namespace SnipTidy;
 
+// SnipTidy beta.1: block direct file access (WordPress.org guideline).
+defined( 'ABSPATH' ) || exit;
+
+// phpcs:disable WordPress.DB.DirectDatabaseQuery -- SnipTidy stores snippets in its own transactional custom tables; WordPress has no API or cache for them. All values go through $wpdb->prepare().
+
 final class Schema {
 	private const OPTION  = 'sniptidy_schema_version';
 	private const VERSION = '1';

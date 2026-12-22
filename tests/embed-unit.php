@@ -4,6 +4,7 @@ if ( PHP_SAPI !== 'cli' || ! isset( $argv[1] ) ) {
 	exit( 1 );
 }
 foreach ( array( 'plugin', 'formatting', 'shortcodes', 'class-wp-error' ) as $lib ) {
+defined( 'ABSPATH' ) || define( 'ABSPATH', __DIR__ . '/' ); // beta.1: src files now refuse direct access.
 	require $argv[1] . '/' . $lib . '.php';
 }
 foreach ( array( 'Schema', 'Conditions', 'Placement', 'Runtime', 'Shortcode' ) as $class ) {

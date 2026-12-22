@@ -3,20 +3,27 @@
 declare(strict_types=1);
 namespace SnipTidy;
 
+// SnipTidy beta.1: block direct file access (WordPress.org guideline).
+defined( 'ABSPATH' ) || exit;
+
+// phpcs:disable WordPress.DB.DirectDatabaseQuery -- SnipTidy stores snippets in its own transactional custom tables; WordPress has no API or cache for them. All values go through $wpdb->prepare().
+// phpcs:disable WordPress.Security.NonceVerification.Recommended -- Read-only admin screen filters (page, id, status, sort, folder, tag). Every value is allow-listed or cast to int; nothing is saved.
+
 final class Organize {
 	public static function register(): void {
 		add_action( 'admin_enqueue_scripts', static function () {
 			if ( in_array( $_GET['page'] ?? '', array( 'sniptidy', 'sniptidy-import', 'sniptidy-settings', 'sniptidy-recovery' ), true ) ) {
-				wp_enqueue_script( 'sniptidy-organize', plugins_url( 'assets/organize.min.js', dirname( __DIR__ ) . '/sniptidy.php' ), array(), '0.1.0-alpha.14.6.7', true );
+				wp_enqueue_script( 'sniptidy-organize', plugins_url( 'assets/organize.min.js', dirname( __DIR__ ) . '/sniptidy.php' ), array(), SNIPTIDY_VERSION, true );
 			}
 		} );
 		add_action( 'wp_ajax_sniptidy_organize', static function () {
-			$id = (int) ( $_POST['snippet_id'] ?? 0 );
+			$id = absint( wp_unslash( $_POST['snippet_id'] ?? 0 ) );
 			check_ajax_referer( 'st_organize_' . $id, 'nonce' );
-			$folder = $_POST['folder'] ?? null;
-			$tags = $_POST['tags'] ?? null;
+			// Labels are validated strictly in save(): a label that sanitize_text_field() would change is rejected, not silently altered.
+			$folder = isset( $_POST['folder'] ) && is_string( $_POST['folder'] ) ? wp_unslash( $_POST['folder'] ) : null; // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized
+			$tags = isset( $_POST['tags'] ) && is_string( $_POST['tags'] ) ? wp_unslash( $_POST['tags'] ) : null; // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized
 			if (is_string($folder) && is_string($tags) && strpbrk($folder.$tags,'<>')!==false) wp_send_json_error('Remove angle brackets from folder and tag names.',422);
-			if ( ! is_string( $folder ) || ! is_string( $tags ) || ! self::save( $id, wp_unslash( $folder ), wp_unslash( $tags ) ) ) {
+			if ( ! is_string( $folder ) || ! is_string( $tags ) || ! self::save( $id, $folder, $tags ) ) {
 				wp_send_json_error( __( 'Could not save. Check permissions, status and labels (10 tags, 60 characters each).', 'sniptidy' ), 422 );
 			}
 			wp_send_json_success();
@@ -69,10 +76,13 @@ final class Organize {
 		$ids = wp_list_pluck( $rows, 'id' );
 		if ( ! $ids ) { return; }
 		$marks = implode( ',', array_fill( 0, count( $ids ), '%d' ) );
+		// $marks is only a list of %d placeholders, one per ID.
+		// phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber
 		$data = $wpdb->get_results( $wpdb->prepare(
 			"SELECT l.snippet_id,t.kind,t.label FROM %i l JOIN %i t ON t.id=l.term_id WHERE l.snippet_id IN ($marks) ORDER BY t.label",
 			array_merge( array( $wpdb->prefix . 'sniptidy_links', $wpdb->prefix . 'sniptidy_terms' ), $ids )
 		) );
+		// phpcs:enable WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber
 		foreach ( $data ?: array() as $item ) {
 			self::$terms[ $item->snippet_id ][ $item->kind ][] = $item->label;
 		}

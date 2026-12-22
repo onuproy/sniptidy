@@ -1,5 +1,6 @@
 <?php
 // Run standalone with an optional path to the packaged Schema.php.
+defined( 'ABSPATH' ) || define( 'ABSPATH', __DIR__ . '/' ); // beta.1: src files now refuse direct access.
 require $argv[1] ?? dirname( __DIR__ ) . '/src/Schema.php';
 
 $wpdb = new class {

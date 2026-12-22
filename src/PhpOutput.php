@@ -9,6 +9,9 @@ declare(strict_types=1);
 
 namespace SnipTidy;
 
+// SnipTidy beta.1: block direct file access (WordPress.org guideline).
+defined( 'ABSPATH' ) || exit;
+
 final class PhpOutput {
 	private array $tokens = array();
 	private array $vars = array();

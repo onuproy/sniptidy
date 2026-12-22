@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace SnipTidy;
 
+// SnipTidy beta.1: block direct file access (WordPress.org guideline).
+defined( 'ABSPATH' ) || exit;
+
 final class DomActions {
 	private static function statement( string $line ): ?array {
 		if ( preg_match( '~^console\.log\(\s*(".*")\s*\)\s*;?$~D', $line, $log ) ) {

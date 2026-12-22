@@ -4,6 +4,11 @@ declare(strict_types=1);
 
 namespace SnipTidy;
 
+// SnipTidy beta.1: block direct file access (WordPress.org guideline).
+defined( 'ABSPATH' ) || exit;
+
+// phpcs:disable WordPress.DB.DirectDatabaseQuery -- SnipTidy stores snippets in its own transactional custom tables; WordPress has no API or cache for them. All values go through $wpdb->prepare().
+
 final class Recovery {
 	/** Only an immediately superseded publication with identical targeting is eligible. */
 	private static function previous( object $row ): ?int {
@@ -89,7 +94,7 @@ final class Recovery {
 			do_action( 'sniptidy_output_changed', array( $rules, $active ? $rules : null ) );
 			$url = 'single' === ( $rules['target'] ?? '' ) ? get_permalink( $rules['page_id'] ) : home_url( '/' );
 			if ( $url ) {
-				do_action( 'litespeed_purge_url', $url );
+				do_action( 'litespeed_purge_url', $url ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- LiteSpeed Cache public action.
 			}
 		} catch ( \Throwable ) {
 			// Keep failures in storage or cache integrations out of the visitor response.

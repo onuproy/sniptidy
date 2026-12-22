@@ -4,6 +4,11 @@ declare(strict_types=1);
 
 namespace SnipTidy;
 
+// SnipTidy beta.1: block direct file access (WordPress.org guideline).
+defined( 'ABSPATH' ) || exit;
+
+// phpcs:disable WordPress.DB.DirectDatabaseQuery -- SnipTidy stores snippets in its own transactional custom tables; WordPress has no API or cache for them. All values go through $wpdb->prepare().
+
 final class Shortcode {
 	private static array $blocks = array();
 	private static array $instances = array();
@@ -33,7 +38,7 @@ final class Shortcode {
 				return;
 			}
 			// Shortcodes commonly run after wp_head. Prepare both visibility rules up front.
-			wp_register_style( 'sniptidy-embeds', false, array(), null );
+			wp_register_style( 'sniptidy-embeds', false, array(), SNIPTIDY_VERSION );
 			wp_enqueue_style( 'sniptidy-embeds' );
 			wp_add_inline_style(
 				'sniptidy-embeds',

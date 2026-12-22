@@ -9,6 +9,11 @@ declare(strict_types=1);
 
 namespace SnipTidy;
 
+// SnipTidy beta.1: block direct file access (WordPress.org guideline).
+defined( 'ABSPATH' ) || exit;
+
+// phpcs:disable WordPress.DB.DirectDatabaseQuery -- SnipTidy stores snippets in its own transactional custom tables; WordPress has no API or cache for them. All values go through $wpdb->prepare().
+
 use WP_Error;
 
 final class Storage {
@@ -27,19 +32,18 @@ final class Storage {
 	private static function read( int $id, bool $lock ): array|WP_Error {
 		global $wpdb;
 		$prefix = $wpdb->prefix . 'sniptidy_';
-		$tables = array( $prefix . 'snippets', $prefix . 'revisions', $prefix . 'revisions', $id );
 		if ( $lock ) {
 			$row = $wpdb->get_row( $wpdb->prepare( 'SELECT s.*, r.language, r.source, r.settings_json, r.validation_state, r.revision_no,
 			l.revision_no AS live_revision_no, l.source AS live_source, l.language AS live_language, l.settings_json AS live_settings
 			FROM %i s LEFT JOIN %i r ON r.snippet_id = s.id AND r.id = s.draft_id
 			LEFT JOIN %i l ON l.snippet_id = s.id AND l.id = s.active_id
-			WHERE s.id = %d FOR UPDATE', $tables ), ARRAY_A );
+			WHERE s.id = %d FOR UPDATE', $prefix . 'snippets', $prefix . 'revisions', $prefix . 'revisions', $id ), ARRAY_A );
 		} else {
 			$row = $wpdb->get_row( $wpdb->prepare( 'SELECT s.*, r.language, r.source, r.settings_json, r.validation_state, r.revision_no,
 			l.revision_no AS live_revision_no, l.source AS live_source, l.language AS live_language, l.settings_json AS live_settings
 			FROM %i s LEFT JOIN %i r ON r.snippet_id = s.id AND r.id = s.draft_id
 			LEFT JOIN %i l ON l.snippet_id = s.id AND l.id = s.active_id
-			WHERE s.id = %d', $tables ), ARRAY_A );
+			WHERE s.id = %d', $prefix . 'snippets', $prefix . 'revisions', $prefix . 'revisions', $id ), ARRAY_A );
 		}
 		if ( ! $row ) {
 			return $wpdb->last_error ? self::failure() : self::missing();

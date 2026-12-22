@@ -2,6 +2,12 @@
 /** SnipTidy recovery preferences and incident history. */
 declare(strict_types=1);
 namespace SnipTidy;
+
+// SnipTidy beta.1: block direct file access (WordPress.org guideline).
+defined( 'ABSPATH' ) || exit;
+
+// phpcs:disable WordPress.DB.DirectDatabaseQuery -- SnipTidy stores snippets in its own transactional custom tables; WordPress has no API or cache for them. All values go through $wpdb->prepare().
+// phpcs:disable WordPress.Security.NonceVerification.Recommended -- Read-only admin screen filters (page, id, status, sort, folder, tag). Every value is allow-listed or cast to int; nothing is saved.
 final class Preferences {
 	public static function register(): void {
 		add_action( 'admin_post_sniptidy_preferences', static function () {
@@ -23,7 +29,7 @@ final class Preferences {
 			$wpdb->prefix.'sniptidy_events', $wpdb->prefix.'sniptidy_snippets', $wpdb->prefix.'sniptidy_revisions'
 		) );
 		?>
-		<section class="st-transfer"><?php if ($settings) : ?><h2>Settings</h2><?php if (($_GET["preferences"] ?? "")==="saved") echo '<p role="status">Settings saved.</p>'; ?>
+		<section class="st-transfer"><?php if ($settings) : ?><h2>Settings</h2><?php if ('saved' === ( isset( $_GET['preferences'] ) ? sanitize_key( wp_unslash( $_GET['preferences'] ) ) : '' )) echo '<p role="status">Settings saved.</p>'; ?>
 		
 		<p>Server output errors restore the previous compatible publication or pause the snippet. Your draft stays editable. Browser errors are not monitored.</p>
 		<form action="<?php echo esc_url( admin_url('admin-post.php') ); ?>" method="post">

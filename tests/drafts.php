@@ -3,7 +3,7 @@ declare(strict_types=1);
 
 use SnipTidy\Domain\Snippet;
 
-require __DIR__ . '/../src/Domain/Snippet.php';
+require __DIR__ . '/Domain/Snippet.php';
 
 function check( bool $ok, string $message ): void {
 	if ( ! $ok ) {

@@ -7,6 +7,7 @@ use SnipTidy\Diagnostics;
 if ( 'cli' !== PHP_SAPI ) {
 	exit( 1 );
 }
+defined( 'ABSPATH' ) || define( 'ABSPATH', __DIR__ . '/' ); // beta.1: src files now refuse direct access.
 require __DIR__ . '/../src/Diagnostics.php';
 
 function __( string $text, string $domain ): string {

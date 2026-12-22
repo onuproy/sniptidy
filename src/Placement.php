@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace SnipTidy;
 
+// SnipTidy beta.1: block direct file access (WordPress.org guideline).
+defined( 'ABSPATH' ) || exit;
+
 final class Placement {
 	public static function parse( array $input, string $language ): ?array {
 		if ( 'xml' === $language ) {

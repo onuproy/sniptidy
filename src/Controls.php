@@ -4,6 +4,12 @@ declare(strict_types=1);
 
 namespace SnipTidy;
 
+// SnipTidy beta.1: block direct file access (WordPress.org guideline).
+defined( 'ABSPATH' ) || exit;
+
+// phpcs:disable WordPress.DB.DirectDatabaseQuery -- SnipTidy stores snippets in its own transactional custom tables; WordPress has no API or cache for them. All values go through $wpdb->prepare().
+// phpcs:disable WordPress.Security.NonceVerification.Recommended -- Read-only admin screen filters (page, id, status, sort, folder, tag). Every value is allow-listed or cast to int; nothing is saved.
+
 final class Controls {
 	public static function register(): void {
 		add_action( 'wp_ajax_sniptidy_purge', array( self::class, 'purge' ) );
@@ -44,7 +50,7 @@ final class Controls {
 					<button type="button" class="button" data-st-cancel autofocus>Cancel</button>
 					<button class="button button-primary" type="submit" name="confirmed" value="1">Pause All</button>
 				</dialog>
-				<?php wp_enqueue_script( 'sniptidy-stop', plugins_url( 'assets/stop.min.js', dirname( __DIR__ ) . '/sniptidy.php' ), array(), '0.1.0-alpha.14.6.7', true ); ?>
+				<?php wp_enqueue_script( 'sniptidy-stop', plugins_url( 'assets/stop.min.js', dirname( __DIR__ ) . '/sniptidy.php' ), array(), SNIPTIDY_VERSION, true ); ?>
 				<button class="button" type="button" data-st-stop><span class="dashicons dashicons-dismiss" aria-hidden="true"></span><?php echo $dashboard ? esc_html__( 'SnipTidy Emergency Stop', 'sniptidy' ) : esc_html__( 'Emergency Stop', 'sniptidy' ); ?></button>
 			<?php endif; ?>
 		</form>
@@ -56,13 +62,13 @@ final class Controls {
 	}
 
 	public static function toggle(): void {
-		$stop = $_POST['stop'] ?? '';
+		$stop = isset( $_POST['stop'] ) ? sanitize_key( wp_unslash( $_POST['stop'] ) ) : '';
 		if ( ! current_user_can( 'manage_options' ) || ! in_array( $stop, array( '0', '1' ), true )
 			|| ( '0' === $stop && ( ! current_user_can( 'edit_plugins' ) || self::forced() ) ) ) {
 			wp_die( esc_html__( 'This recovery action is unavailable.', 'sniptidy' ), '', 403 );
 		}
 		check_admin_referer( 'sniptidy_emergency' );
-		if ( '1' === $stop && '1' !== ( $_POST['confirmed'] ?? '' ) ) { wp_die( esc_html__( 'Confirm Emergency Stop first.', 'sniptidy' ), '', 400 ); }
+		if ( '1' === $stop && '1' !== ( isset( $_POST['confirmed'] ) ? sanitize_key( wp_unslash( $_POST['confirmed'] ) ) : '' ) ) { wp_die( esc_html__( 'Confirm Emergency Stop first.', 'sniptidy' ), '', 400 ); }
 		update_option( Runtime::OPTION, $stop );
 		if ( (bool) $stop !== Runtime::emergency() ) {
 			wp_die( esc_html__( 'Could not update safe mode.', 'sniptidy' ) );
@@ -134,7 +140,7 @@ final class Controls {
 			$rows = $wpdb->get_results( $wpdb->prepare( "SELECT id,lock_version,title FROM %i WHERE status='trash'", $wpdb->prefix.'sniptidy_snippets' ), ARRAY_A );
 			wp_send_json_success( $rows );
 		}
-		if ( 'delete' !== ($_POST['confirmed'] ?? '') || ! self::delete_trashed( absint($_POST['id'] ?? 0), absint($_POST['version'] ?? 0) ) ) { wp_send_json_error( 'Cannot delete. Refresh Trash and check the current revision.',409 ); }
+		if ( 'delete' !== ( isset( $_POST['confirmed'] ) ? sanitize_key( wp_unslash( $_POST['confirmed'] ) ) : '' ) || ! self::delete_trashed( absint($_POST['id'] ?? 0), absint($_POST['version'] ?? 0) ) ) { wp_send_json_error( 'Cannot delete. Refresh Trash and check the current revision.',409 ); }
 		wp_send_json_success();
 	}
 
@@ -158,11 +164,15 @@ final class Controls {
 
 	public static function change(): void {
 		check_ajax_referer( 'sniptidy_draft', 'nonce' );
-		$action = $_POST['operation'] ?? '';
+		// SnipTidy beta.1: capability check here too (defense in depth; Lifecycle::change checks again).
+		if ( ! current_user_can( 'manage_options' ) || ! current_user_can( 'edit_plugins' ) ) {
+			wp_send_json_error( __( 'Permission denied.', 'sniptidy' ), 403 );
+		}
+		$action = isset( $_POST['operation'] ) && is_string( $_POST['operation'] ) ? sanitize_key( wp_unslash( $_POST['operation'] ) ) : '';
 		$result = Lifecycle::change(
-			(int) filter_var( $_POST['id'] ?? null, FILTER_VALIDATE_INT ),
-			(int) filter_var( $_POST['version'] ?? null, FILTER_VALIDATE_INT ),
-			is_string( $action ) ? $action : ''
+			absint( wp_unslash( $_POST['id'] ?? 0 ) ),
+			absint( wp_unslash( $_POST['version'] ?? 0 ) ),
+			$action
 		);
 		if ( is_wp_error( $result ) ) {
 			wp_send_json_error( $result->get_error_message(), $result->get_error_data()['status'] ?? 500 );

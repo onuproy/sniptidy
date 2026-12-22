@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace SnipTidy;
 
+// SnipTidy beta.1: block direct file access (WordPress.org guideline).
+defined( 'ABSPATH' ) || exit;
+
 final class Preview {
 	public static function request(): void {
 		if ( ! current_user_can( 'manage_options' ) || ! current_user_can( 'edit_plugins' )

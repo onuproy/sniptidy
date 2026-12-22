@@ -4,6 +4,12 @@ declare(strict_types=1);
 
 namespace SnipTidy;
 
+// SnipTidy beta.1: block direct file access (WordPress.org guideline).
+defined( 'ABSPATH' ) || exit;
+
+// phpcs:disable WordPress.DB.DirectDatabaseQuery -- SnipTidy stores snippets in its own transactional custom tables; WordPress has no API or cache for them. All values go through $wpdb->prepare().
+// phpcs:disable WordPress.Security.NonceVerification.Recommended -- Read-only admin screen filters (page, id, status, sort, folder, tag). Every value is allow-listed or cast to int; nothing is saved.
+
 final class Admin {
 	private const TYPES = array(
 		'css'  => 'text/css',
@@ -61,7 +67,7 @@ final class Admin {
 			if ( ! self::allowed() ) {
 				wp_send_json_error( null, 403 );
 			}
-			$section = $_POST['section'] ?? 'sniptidy';
+			$section = isset( $_POST['section'] ) && is_string( $_POST['section'] ) ? sanitize_key( wp_unslash( $_POST['section'] ) ) : 'sniptidy';
 			if ( ! is_string( $section ) || ( 'sniptidy' !== $section && ! isset( self::sections()[ $section ] ) ) ) {
 				wp_send_json_error( null, 400 );
 			}
@@ -96,8 +102,8 @@ final class Admin {
 					return;
 				}
 				$base = plugin_dir_url( dirname( __DIR__ ) . '/sniptidy.php' );
-				wp_enqueue_style( 'sniptidy-admin', $base . 'assets/admin.min.css', array(), '0.1.0-alpha.14.6.7' );
-				wp_enqueue_script( 'sniptidy-controls', $base . 'assets/controls.min.js', array(), '0.1.0-alpha.14.6.7', true );
+				wp_enqueue_style( 'sniptidy-admin', $base . 'assets/admin.min.css', array(), SNIPTIDY_VERSION );
+				wp_enqueue_script( 'sniptidy-controls', $base . 'assets/controls.min.js', array(), SNIPTIDY_VERSION, true );
 				wp_localize_script( 'sniptidy-controls', 'snipTidyControls', array(
 					'nonce'     => wp_create_nonce( 'sniptidy_draft' ),
 					'cancel' => __( 'Cancel', 'sniptidy' ),
@@ -118,8 +124,8 @@ final class Admin {
 					if ( $url ) { $parsers[$lang] = str_starts_with($url,'/') ? $scripts->base_url . $url : $url; }
 				}
 				$editor = wp_enqueue_code_editor( array( 'type'=>'text/plain', 'codemirror'=>array('lint'=>false) ) );
-				wp_enqueue_script( 'sniptidy-admin', plugins_url( 'assets/editor.min.js', dirname( __DIR__ ) . '/sniptidy.php' ), array_merge( array('wp-i18n','sniptidy-controls'), $editor ? array('code-editor') : array() ), '0.1.0-alpha.14.6.7', true );
-				wp_enqueue_style( 'sniptidy-review', $base . 'assets/review.min.css', array( 'sniptidy-admin' ), '0.1.0-alpha.14.6.7' );
+				wp_enqueue_script( 'sniptidy-admin', plugins_url( 'assets/editor.min.js', dirname( __DIR__ ) . '/sniptidy.php' ), array_merge( array('wp-i18n','sniptidy-controls'), $editor ? array('code-editor') : array() ), SNIPTIDY_VERSION, true );
+				wp_enqueue_style( 'sniptidy-review', $base . 'assets/review.min.css', array( 'sniptidy-admin' ), SNIPTIDY_VERSION );
 				wp_localize_script(
 					'sniptidy-admin',
 					'snipTidy',

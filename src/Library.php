@@ -4,6 +4,12 @@ declare(strict_types=1);
 
 namespace SnipTidy;
 
+// SnipTidy beta.1: block direct file access (WordPress.org guideline).
+defined( 'ABSPATH' ) || exit;
+
+// phpcs:disable WordPress.DB.DirectDatabaseQuery -- SnipTidy stores snippets in its own transactional custom tables; WordPress has no API or cache for them. All values go through $wpdb->prepare().
+// phpcs:disable WordPress.Security.NonceVerification.Recommended -- Read-only admin screen filters (page, id, status, sort, folder, tag). Every value is allow-listed or cast to int; nothing is saved.
+
 final class Library {
 	private static function timestamp( ?string $gmt ): void {
 		if ( ! $gmt ) { echo '—'; return; }
@@ -33,7 +39,8 @@ final class Library {
 		$page   = isset( $_GET['paged'] ) && is_string( $_GET['paged'] ) ? max( 1, absint( $_GET['paged'] ) ) : 1;
 		$limit = 10;
 		$sort = array('recent'=>'COALESCE(s.edited_gmt,s.created_gmt) DESC','title'=>'s.title ASC','id'=>'s.id DESC','created'=>'s.created_gmt DESC','language'=>'r.language ASC','status'=>'s.status ASC','revisions'=>'revisions DESC');
-		$order = is_string($_GET['st_order'] ?? null) && isset($sort[$_GET['st_order']]) ? $_GET['st_order'] : 'recent';
+		$order = isset( $_GET['st_order'] ) && is_string( $_GET['st_order'] ) ? sanitize_key( wp_unslash( $_GET['st_order'] ) ) : '';
+		$order = isset( $sort[ $order ] ) ? $order : 'recent';
 		$items  = $wpdb->prefix . 'sniptidy_snippets';
 		$revs   = $wpdb->prefix . 'sniptidy_revisions';
 		$tabs = array(

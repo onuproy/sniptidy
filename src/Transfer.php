@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace SnipTidy;
 
+// SnipTidy beta.1: block direct file access (WordPress.org guideline).
+defined( 'ABSPATH' ) || exit;
+
 final class Transfer {
 	private const LIMIT = 2097152;
 
@@ -94,15 +97,16 @@ final class Transfer {
 	}
 
 	public static function handle(): void {
-		if ( ! self::allowed() || 'POST' !== ( $_SERVER['REQUEST_METHOD'] ?? '' ) ) {
+		if ( ! self::allowed() || 'POST' !== Runtime::method() ) {
 			wp_die( esc_html__( 'Permission denied.', 'sniptidy' ), '', 403 );
 		}
 		$id = absint( $_POST['snippet'] ?? 0 );
 		check_admin_referer( 'sniptidy_transfer_' . $id, '_st_transfer_' . $id );
-		$op = $_POST['operation'] ?? '';
+		$op = isset( $_POST['operation'] ) ? sanitize_key( wp_unslash( $_POST['operation'] ) ) : '';
 		$result = self::bad();
 		if ( ! $id && 'import' === $op ) {
-			$file = $_FILES['draft'] ?? array();
+			// Only the temporary path is read; the file contents are validated by create().
+			$file = $_FILES['draft'] ?? array(); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized
 			if ( UPLOAD_ERR_OK === ( $file['error'] ?? null ) && is_string( $file['tmp_name'] ?? null ) && is_uploaded_file( $file['tmp_name'] ) ) {
 				$result = self::create( (string) file_get_contents( $file['tmp_name'], false, null, 0, self::LIMIT + 1 ) );
 			}

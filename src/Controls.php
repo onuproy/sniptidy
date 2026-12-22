@@ -15,6 +15,21 @@ final class Controls {
 		add_action( 'wp_ajax_sniptidy_purge', array( self::class, 'purge' ) );
 		add_action( 'wp_ajax_sniptidy_change', array( self::class, 'change' ) );
 		add_action( 'admin_post_sniptidy_emergency', array( self::class, 'toggle' ) );
+		// SnipTidy beta.1 (SEC-10): after reactivation, say clearly that output is still paused.
+		add_action( 'admin_notices', static function () {
+			if ( 'plugins' !== get_current_screen()?->id || ! get_option( 'sniptidy_reactivated' ) || ! current_user_can( 'manage_options' ) ) {
+				return;
+			}
+			if ( ! Runtime::emergency() ) {
+				delete_option( 'sniptidy_reactivated' );
+				return;
+			}
+			echo '<div class="notice notice-warning"><p><strong>SnipTidy</strong> · ' . esc_html__( 'Snippet output is still paused because the plugin was deactivated.', 'sniptidy' ) . ' ';
+			if ( current_user_can( 'edit_plugins' ) ) {
+				echo '<a href="' . esc_url( admin_url( 'admin.php?page=sniptidy' ) ) . '">' . esc_html__( 'Review snippets and resume output', 'sniptidy' ) . '</a>';
+			}
+			echo '</p></div>';
+		} );
 		add_action( 'admin_notices', static function () {
 			if ( 'dashboard' === get_current_screen()?->id && current_user_can( 'manage_options' ) ) {
 				echo '<div id="sniptidy-safe-mode" class="notice inline" style="padding:10px 14px;border-left-color:#a83245">';
@@ -70,6 +85,9 @@ final class Controls {
 		check_admin_referer( 'sniptidy_emergency' );
 		if ( '1' === $stop && '1' !== ( isset( $_POST['confirmed'] ) ? sanitize_key( wp_unslash( $_POST['confirmed'] ) ) : '' ) ) { wp_die( esc_html__( 'Confirm Emergency Stop first.', 'sniptidy' ), '', 400 ); }
 		update_option( Runtime::OPTION, $stop );
+		if ( '0' === $stop ) {
+			delete_option( 'sniptidy_reactivated' );
+		}
 		if ( (bool) $stop !== Runtime::emergency() ) {
 			wp_die( esc_html__( 'Could not update safe mode.', 'sniptidy' ) );
 		}

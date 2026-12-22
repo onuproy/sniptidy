@@ -394,7 +394,7 @@ final class Admin {
 				<code>document.getElementById("hero").classList.add("highlight");</code><br>
 				<code>console.log("Ready");</code><br>
 				<code>const intro = document.querySelector(".intro");<br>intro.addEventListener("click", () =&gt; intro.classList.toggle("highlight"));<br>setTimeout(() =&gt; intro.style.color = "#075e54", 500);</code><br>
-				Theme hooks require theme support. No network requests, jQuery runtime or arbitrary scripts.
+				Theme hooks require theme support. DOM actions make no network requests and cannot load jQuery or other scripts. HTML and CSS snippets can still load images, fonts and embeds from the HTTPS addresses you enter.
 			</p>
 			<p data-help-lang="text" hidden>Literal text · <code>Hello world</code></p>
 			<p data-help-lang="xml" hidden>Draft only · <code>&lt;note&gt;Hello&lt;/note&gt;</code></p>

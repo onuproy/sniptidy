@@ -44,9 +44,12 @@ final class Recovery {
 		$id = (int) ( $row->snippet_id ?? 0 );
 		$revision = (int) ( $row->id ?? 0 );
 		$version = (int) ( $row->lock_version ?? 0 );
-		if ( min( $id, $revision, $version ) < 1 || Runtime::emergency() ) {
+		// SnipTidy beta.1 (SEC-11): one recovery attempt per revision per request, so a visitor request never loops on writes.
+		static $tried = array();
+		if ( min( $id, $revision, $version ) < 1 || Runtime::emergency() || isset( $tried[ $revision ] ) ) {
 			return;
 		}
+		$tried[ $revision ] = true;
 		$prefix = $wpdb->prefix . 'sniptidy_';
 		$active = null;
 		$rules = null;

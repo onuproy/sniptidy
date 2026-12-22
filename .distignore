@@ -1,0 +1,7 @@
+.git
+.gitignore
+.gitattributes
+.distignore
+node_modules
+tests
+README.md

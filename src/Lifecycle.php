@@ -77,6 +77,10 @@ final class Lifecycle {
 				if ( ! $row['draft_id'] || ! isset( $row['language'], $row['source'] ) ) {
 					return self::failure();
 				}
+				// SnipTidy beta.1 (SEC-06): publishing site-wide CSS follows the core Additional CSS capability.
+				if ( 'css' === $row['language'] && ! current_user_can( 'edit_css' ) && ! current_user_can( 'unfiltered_html' ) ) {
+					return new WP_Error( 'sniptidy_css_permission', __( 'Publishing CSS requires the edit_css capability.', 'sniptidy' ), array( 'status' => 403 ) );
+				}
 				if ( 'js' === $row['language'] && ! current_user_can( 'unfiltered_html' ) ) {
 					return new WP_Error( 'sniptidy_js_permission', __( 'Publishing JavaScript requires unfiltered_html.', 'sniptidy' ), array( 'status' => 403 ) );
 				}

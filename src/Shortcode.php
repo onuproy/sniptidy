@@ -53,6 +53,8 @@ final class Shortcode {
 		$id = $attributes['id'] ?? '';
 		if ( is_string( $id ) ) { $id = trim( $id ); }
 		if ( ! is_string( $id ) || (string) (int) $id !== $id || (int) $id < 1
+			// SnipTidy beta.1 (SEC-07): REST content.rendered has no queried object, so Exclude IDs and Content Type cannot be checked there.
+			|| ( defined( 'REST_REQUEST' ) && REST_REQUEST )
 			|| is_admin() || wp_doing_ajax() || wp_doing_cron() || wp_is_json_request()
 			|| is_feed() || is_embed() || is_trackback() || ! Schema::ready() || Runtime::emergency() ) {
 			return '';

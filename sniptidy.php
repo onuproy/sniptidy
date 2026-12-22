@@ -33,6 +33,10 @@ register_activation_hook(
 		if ( ! Schema::install() ) {
 			wp_die( esc_html__( 'SnipTidy could not create or verify its database tables. Check table permissions, indexes and InnoDB support.', 'sniptidy' ) );
 		}
+		// SnipTidy beta.1 (SEC-10): deactivation pauses all output. Remember that, so the Plugins screen can say so after reactivation.
+		if ( '1' === (string) get_option( 'sniptidy_emergency', '' ) ) {
+			update_option( 'sniptidy_reactivated', '1', false );
+		}
 	}
 );
 

@@ -78,7 +78,10 @@ final class DomActions {
 					$actions[] = $action;
 					continue;
 				}
+				// SnipTidy beta.1 (M-3): name the fix for let/var and for HTML pasted into JavaScript.
 				$error = match ( true ) {
+					preg_match('~^\s*(let|var)\s~',$line,$bad) === 1 => $bad[1].' is not supported. Use const with querySelector or getElementById.',
+					preg_match('~^\s*<\s*(script|div|p|span|style|a|!--)~i',$line) === 1 => 'This looks like HTML. Change the language to HTML, or remove the tags.',
 					preg_match('~\b(innerHTML|insertAdjacentHTML|dataset|localStorage|jQuery|import|class|async|setInterval|let|var)\b~',$line,$bad) === 1 => $bad[1].' is not supported in DOM Actions. Use a fixed selector and a supported action.',
 					str_contains($line,'/*') => 'Block comments are unsupported. Use // comments.',
 					str_contains( $line, 'eval(' ) => 'eval() is blocked.',

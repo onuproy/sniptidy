@@ -12,6 +12,15 @@ function startSnippetEditor() {
 	queueMicrotask(lockSource);
 	const messages = form.querySelector('.st-actions [role=status]');
 	const versions = document.getElementById('sniptidy-history');
+	// SnipTidy beta.1 (M-4): on narrow screens keep the version list folded so Placement is easy to reach.
+	if (window.matchMedia?.('(max-width: 960px)').matches) versions?.closest('details')?.removeAttribute('open');
+	// SnipTidy beta.1 (L-10): show Cmd instead of Ctrl in shortcut hints on macOS.
+	if (/Mac|iPhone|iPad/.test(navigator.userAgentData?.platform || navigator.platform || '')) {
+		form.querySelectorAll('.st-tools small, #st-undo, #st-redo').forEach(node => {
+			if (node.title) node.title = node.title.replace(/Ctrl\+/g, '⌘');
+			if (node.matches('small')) node.textContent = node.textContent.replace(/Ctrl ?\+ ?/g, '⌘');
+		});
+	}
 	const editor = snipTidy.editor && window.wp?.codeEditor && wp.codeEditor.initialize(fields.source, {
 		codemirror: { mode: snipTidy.types[fields.language.value], lint: false, gutters: ['CodeMirror-linenumbers','st-issues'] }
 	}).codemirror;
@@ -296,9 +305,19 @@ function startSnippetEditor() {
 			if (mixed) mixed.hidden = !(location.protocol==='https:' && language==='html' && /(?:src|poster)\s*=\s*["']http:\/\//i.test(code));
 			try {
 				const reports = new TextEncoder().encode(code).length > 262144 ? [{line:1,column:1,message:'Source exceeds 256 KiB.'}] : await inspect(language, code, controller.signal);
-				if (language === 'css' && code.trimEnd().endsWith(':')) {
+				// SnipTidy beta.1 (M-3): show the "missing value" hint for any empty CSS value, not only at the end of the file.
+				if (language === 'css') {
 					for (const report of reports) {
-						if (/unexpected token 'null'/i.test(report.message)) report.message = snipTidy.missingValue;
+						if (/unexpected token 'null'/i.test(report.message) || (/^\s*[\w-]+\s*:\s*(;|}|$)/m.test(code) && /unexpected token/i.test(report.message))) report.message = snipTidy.missingValue;
+					}
+				}
+				// SnipTidy beta.1 (M-3): plain wording for HTMLHint tag-pair messages.
+				if (language === 'html') {
+					for (const report of reports) {
+						const open = /missing: \[ <\/([\w-]+)> \]/i.exec(report.message);
+						const stray = /tag must be paired, no start tag: \[ <\/([\w-]+)> \]/i.exec(report.message);
+						if (open) report.message = 'The <' + open[1] + '> tag is not closed. Add </' + open[1] + '>.';
+						else if (stray) report.message = '</' + stray[1] + '> has no opening <' + stray[1] + '> tag.';
 					}
 				}
 				const issues = Array.from(new Map(reports.map(issue =>
@@ -306,7 +325,7 @@ function startSnippetEditor() {
 				)).values());
 				if (current !== generation) return;
 				publicationState(issues.length > 0);
-				diagnostics.textContent = issues.length ? '' : (language === 'php' ? snipTidy.phpChecked + (code.trimStart().startsWith('<?') ? '' : ' The opening <?php tag is optional and was supplied for checking.') : snipTidy.clear);
+				diagnostics.textContent = issues.length ? '' : (language === 'php' ? snipTidy.phpChecked + (code.trimStart().startsWith('<?') ? '' : ' No opening tag needed.') : snipTidy.clear);
 				const lines = code.split('\n');
 				for (const issue of issues.slice(0, 200)) {
 					const line = Math.max(0, Math.min(lines.length - 1, (Number(issue.line) || 1) - 1));
@@ -428,7 +447,8 @@ function startSnippetEditor() {
 			} else if (!compatible.includes(select.value)) {
 				const from = old?.dataset.original || old?.text || select.value;
 				select.value = css ? 'head' : 'footer';
-				messages.textContent = 'Insert At changed from ' + from + ' to ' + (css?'Header':'Footer') + '. Other rules kept.';
+				// SnipTidy beta.1 (L-5): say why the position moved.
+				messages.textContent = 'Insert At changed from ' + from + ' to ' + (css?'Site Head (<head>)':'Footer') + ' because ' + fields.language.value.toUpperCase() + ' cannot be placed there. Other rules kept.';
 			} else messages.textContent = 'Language changed. Placement and conditions kept.';
 		}
 		const js = fields.language.value === 'js';
@@ -659,11 +679,12 @@ function startSnippetEditor() {
 				dialog.append(button);
 			}
 			dialog.onclose = () => { dialog.remove(); resolve(dialog.returnValue); };
-			document.body.append(dialog);
+			// SnipTidy beta.1 (L-3): mount inside .st-app so the SnipTidy button colours apply (not WordPress blue).
+			(document.querySelector('.st-app') || document.body).append(dialog);
 			dialog.showModal();
 		});
 	}
-	const request = async (revision) => {
+	const request = async (revision, trigger = null) => {
 		offer.replaceChildren();
 		if (document.getElementById('st-lifecycle').dataset.locked==='1' || form.inert || form.querySelector('section').inert || busy) return;
 		if (!revision && fields.language.value !== 'xml' && fields.position.value==='after_paragraph' && !/^[1-9]\d{0,2}$/.test(fields.paragraph.value)) {
@@ -678,10 +699,12 @@ function startSnippetEditor() {
 		data.set('position', fields.position.value);
 		data.set('action', revision ? 'sniptidy_restore' : 'sniptidy_save');
 		data.set('source', editor ? editor.getValue() : fields.source.value);
-		const copyLive = revision && String(form.querySelector('[data-copy-live]')?.dataset.recoverRevision || '') === String(revision);
+		// SnipTidy beta.1 (L-3): the dialog title follows the button that opened it.
+		const copyLive = Boolean(revision && trigger && trigger.hasAttribute('data-copy-live'));
+		const checkedPhp = Boolean(revision && trigger && trigger.closest('.st-php-check'));
 		if (revision) {
 			const number=versions.querySelector('[data-rev="'+revision+'"]')?.dataset.number || '';
-			const choice = await restoreChoice((copyLive ? 'Copy Live' : 'Restore') + (number?' v'+number:'') + ' as Draft');
+			const choice = await restoreChoice((copyLive ? 'Copy Live' : checkedPhp ? 'Restore Checked PHP' : 'Restore') + (number?' v'+number:'') + ' as Draft');
 			if (!choice || choice === 'cancel') return;
 			data.set('revision_id', revision);
 			data.set('code_only', choice === 'code' ? '1' : '0');
@@ -816,7 +839,7 @@ function startSnippetEditor() {
 	form.onsubmit = event => { event.preventDefault(); request(); };
 	form.addEventListener('click', event => {
 		const recovery = event.target.closest('button[data-recover-revision]');
-		if (recovery) request(recovery.dataset.recoverRevision);
+		if (recovery) request(recovery.dataset.recoverRevision, recovery);
 	});
 	versions.onclick = event => {
 		const revision = event.target.closest('button[data-rev]');

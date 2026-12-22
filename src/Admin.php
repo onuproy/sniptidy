@@ -218,7 +218,8 @@ final class Admin {
 		
 		if ( 'php' === $item['language'] && '' !== trim( $item['source'] ) ) {
 			$issues = Diagnostics::issues( 'php', $item['source'] );
-			echo '<div class="st-php-check" role="status">';
+			// SnipTidy beta.1 (L-12): a saved PHP draft with an error uses error styling.
+			echo '<div class="st-php-check' . ( $issues ? ' st-php-error' : '' ) . '" role="status">';
 			if ( $issues ) {
 				printf( 
 			/* translators: 1: Source line number. 2: Validation message. */
@@ -231,7 +232,9 @@ final class Admin {
 				}
 			} else {
 				$eligibility = Runtime::validate( 'php', $item['source'] );
-				echo is_wp_error( $eligibility ) ? esc_html( $eligibility->get_error_message() ) : esc_html__( 'PHP output checks passed. Test before publishing.', 'sniptidy' );
+				// SnipTidy beta.1 (L-11): no "test before publishing" hint once the draft is the live version.
+				$is_live = $live && $draft === $live;
+				echo is_wp_error( $eligibility ) ? esc_html( $eligibility->get_error_message() ) : ( $is_live ? esc_html__( 'PHP output checks passed.', 'sniptidy' ) : esc_html__( 'PHP output checks passed. Test before publishing.', 'sniptidy' ) );
 			}
 			echo '</div>';
 		}
@@ -272,6 +275,18 @@ final class Admin {
 			wp_send_json_error( __( 'Invalid revision.', 'sniptidy' ), 400 );
 		}
 		self::respond( Storage::restore( (int) $post['id'], (int) $post['version'], $rev, '1' === ( $post['code_only'] ?? '' ) ) );
+	}
+
+	/** SnipTidy beta.1 (L-2): show history notes with the same field names as the editor. */
+	private static function change_label( string $label ): string {
+		return strtr( $label, array(
+			'Exclude Ids' => __( 'Excluded IDs', 'sniptidy' ),
+			'Page Id'     => __( 'Page or Post ID', 'sniptidy' ),
+			'Target'      => __( 'Show On', 'sniptidy' ),
+			'Position'    => __( 'Insert At', 'sniptidy' ),
+			'Device'      => __( 'Screen Width', 'sniptidy' ),
+			'Paragraph'   => __( 'Paragraph Number', 'sniptidy' ),
+		) );
 	}
 
 	private static function recent(): void {
@@ -439,12 +454,12 @@ final class Admin {
 						</div>
 					<?php endif; ?>
 					<details open>
-					<summary><?php esc_html_e( 'Older versions', 'sniptidy' ); ?></summary>
+					<summary><?php esc_html_e( 'Versions', 'sniptidy' ); ?></summary>
 					<div id="sniptidy-history" data-limit="<?php echo (int) $history_limit; ?>">
 					<?php foreach ( $revs as $rev ) : ?>
 						<div class="st-history-row"><span>v<?php echo (int)$rev->revision_no; ?> · <?php echo esc_html( get_the_author_meta('display_name',$rev->author_id) . ' · ' . get_date_from_gmt($rev->created_gmt, get_option('date_format').' '.get_option('time_format')) ); ?>
-						<small><?php echo esc_html( json_decode($rev->settings_json,true)['_changes'] ?? (1 === (int)$rev->revision_no ? 'Created' : implode(' + ',array_filter(array($rev->code_changed?'Code':'',$rev->rules_changed?'Earlier settings edit':'')))) ); ?></small></span>
-						<button type="button" class="button" title="Restore this version as a draft" data-number="<?php echo (int)$rev->revision_no; ?>" data-rev="<?php echo (int)$rev->id; ?>">Restore</button></div>
+						<small><?php echo esc_html( self::change_label( json_decode($rev->settings_json,true)['_changes'] ?? (1 === (int)$rev->revision_no ? 'Created' : implode(' + ',array_filter(array($rev->code_changed?'Code':'',$rev->rules_changed?'Earlier settings edit':'')))) ) ); ?></small></span>
+						<button type="button" class="button" title="<?php esc_attr_e( 'Restore this version as a draft', 'sniptidy' ); ?>" data-number="<?php echo (int)$rev->revision_no; ?>" data-rev="<?php echo (int)$rev->id; ?>"><?php esc_html_e( 'Restore', 'sniptidy' ); ?></button></div>
 					<?php endforeach; ?>
 					</div>
 					<?php if (($item['revision_no'] ?? 0)>$history_limit && $history_limit<500) : ?>

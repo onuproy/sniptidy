@@ -32,15 +32,20 @@ final class Preferences {
 		<section class="st-transfer"><?php if ($settings) : ?><h2>Settings</h2><?php if ('saved' === ( isset( $_GET['preferences'] ) ? sanitize_key( wp_unslash( $_GET['preferences'] ) ) : '' )) echo '<p role="status">Settings saved.</p>'; ?>
 		
 		<p>Server output errors restore the previous compatible publication or pause the snippet. Your draft stays editable. Browser errors are not monitored.</p>
-		<form action="<?php echo esc_url( admin_url('admin-post.php') ); ?>" method="post">
+		<?php // SnipTidy beta.1 (L-13): grouped fields, each with its help text right below it. ?>
+		<form class="st-settings-form" action="<?php echo esc_url( admin_url('admin-post.php') ); ?>" method="post">
 		<?php wp_nonce_field( 'sniptidy_preferences' ); ?>
 		<input type="hidden" name="action" value="sniptidy_preferences">
-		<label><input type="checkbox" name="pause_only" <?php checked( get_option('sniptidy_pause_only'), '1' ); ?>> Always pause instead of restoring</label>
-		<label>Desktop Starts At (px) <input type="number" name="width" min="320" max="1600" required value="<?php echo (int) get_option('sniptidy_breakpoint',768); ?>"></label>
-		<button class="button button-primary" type="submit">Save Settings</button></form>
-		<p>Always pause disables the affected snippet instead of reverting to its last working revision.</p>
-		<?php else : ?><h2>Recovery Log</h2><h3>Latest 20 incidents</h3>
-		<?php if ( ! $events ) { echo '<p>No automatic recoveries recorded.</p>'; } ?>
+		<fieldset><legend><?php esc_html_e( 'Error Recovery', 'sniptidy' ); ?></legend>
+		<label><input type="checkbox" name="pause_only" <?php checked( get_option('sniptidy_pause_only'), '1' ); ?>> <?php esc_html_e( 'Always pause instead of restoring', 'sniptidy' ); ?></label>
+		<p class="description"><?php esc_html_e( 'Always pause disables the affected snippet instead of reverting to its last working revision.', 'sniptidy' ); ?></p></fieldset>
+		<fieldset><legend><?php esc_html_e( 'Screen Width', 'sniptidy' ); ?></legend>
+		<label><?php esc_html_e( 'Desktop Starts At (px)', 'sniptidy' ); ?> <input type="number" name="width" min="320" max="1600" required value="<?php echo (int) get_option('sniptidy_breakpoint',768); ?>"></label>
+		<p class="description"><?php esc_html_e( 'Used by the Mobile Only and Desktop Only choices.', 'sniptidy' ); ?></p></fieldset>
+		<p><button class="button button-primary" type="submit"><?php esc_html_e( 'Save Settings', 'sniptidy' ); ?></button></p></form>
+		<?php else : ?><h2>Recovery Log</h2>
+		<?php // SnipTidy beta.1 (L-14): the "Latest 20 incidents" heading only shows when there is something to list. ?>
+		<?php if ( $events ) { echo '<h3>' . esc_html__( 'Latest 20 incidents', 'sniptidy' ) . '</h3>'; } else { echo '<p>' . esc_html__( 'No automatic recoveries recorded.', 'sniptidy' ) . '</p>'; } ?>
 		<?php foreach ( $events ?: array() as $e ) : ?>
 		<p><a href="<?php echo esc_url( admin_url('admin.php?page=sniptidy&id='.(int)$e->snippet_id) ); ?>"><?php echo esc_html( $e->title ); ?></a>
 		v<?php echo (int)$e->revision_no; ?> · <?php echo esc_html( get_date_from_gmt($e->created_gmt) . ' · ' . ('rollback'===$e->event_type?'Restored prior version':'Paused') . ' · ' . str_replace('_',' ',$e->result_code) ); ?></p>

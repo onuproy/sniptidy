@@ -39,7 +39,12 @@ final class PhpOutput {
 				$token = $parser->tokens[ $parser->cursor - 1 ] ?? null;
 				$label = $token && preg_match( '/^[a-z0-9_$]+$/iD', $token->text ) ? substr( $token->text, 0, 40 ) : 'expression';
 				$text = explode("\n",$source)[$line-1] ?? '';
+				// SnipTidy beta.1 (M-3): clearer reasons for the most common unsupported PHP patterns.
 				$why = match(true) {
+					preg_match('/\b(add_action|add_filter|add_shortcode|remove_action|remove_filter)\s*\(/',$text,$hook) === 1 => sprintf( /* translators: WordPress function name. */ __( '%s() is not available. PHP snippets only print text. Hooks, filters and shortcodes stay draft-only.', 'sniptidy' ), $hook[1] ),
+					preg_match('/\bfunction\s*\(|\bfn\s*\(/',$text) === 1 => __( 'Closures and anonymous functions are not available. Use echo with quoted text.', 'sniptidy' ),
+					preg_match('/^\s*(if|else|elseif|foreach|for|while|switch|match)\b/',$text,$flow) === 1 => sprintf( /* translators: PHP keyword. */ __( '"%s" is not available. Use Conditional Logic in the sidebar to choose where the snippet shows.', 'sniptidy' ), $flow[1] ),
+					preg_match('/\b(eval|exec|system|shell_exec|passthru|include|require|include_once|require_once|file_get_contents|file_put_contents)\b/',$text,$risky) === 1 => sprintf( /* translators: PHP function or keyword. */ __( '%s is blocked for safety.', 'sniptidy' ), $risky[1] ),
 					str_contains($text,'<<<') => 'Heredoc syntax is unavailable.',
 					preg_match('~/(?:\s*)0\b~',$text) === 1 => 'Division by zero. Arithmetic is unsupported.',
 					str_contains($text,'home_url(') => 'Use home_url() without arguments.',

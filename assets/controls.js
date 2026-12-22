@@ -17,7 +17,8 @@
 	showLocalTimes(app);
 	// Keep unrelated notices accessible outside the editor toolbar.
 	function groupNotices() {
-		const notices = document.querySelectorAll?.('#wpbody-content > .notice:not(.notice-error),.st-app > .notice:not(.inline,.notice-error),.st-top > .notice:not(.notice-error)');
+		// SnipTidy beta.1 (M-1): never collect SnipTidy's own feedback (for example "Snippet output resumed.").
+		const notices = document.querySelectorAll?.('#wpbody-content > .notice:not(.notice-error,.st-feedback),.st-app > .notice:not(.inline,.notice-error,.st-feedback),.st-top > .notice:not(.notice-error,.st-feedback)');
 		if (!notices?.length) return;
 		const group = document.createElement('details');
 		const heading = document.createElement('summary');

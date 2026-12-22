@@ -30,12 +30,21 @@ final class Controls {
 			}
 			echo '</p></div>';
 		} );
+		// SnipTidy beta.1 (M-2): Emergency Stop on the Dashboard is now a normal widget that can be hidden or moved
+		// with Screen Options. The widget id keeps the old #sniptidy-safe-mode anchor from the readme working.
+		add_action( 'wp_dashboard_setup', static function () {
+			if ( current_user_can( 'manage_options' ) ) {
+				wp_add_dashboard_widget( 'sniptidy-safe-mode', __( 'SnipTidy Emergency Stop', 'sniptidy' ), static function () {
+					echo '<div class="st-recovery-widget"><p>' . esc_html__( 'Pause snippet output if a change affects your site. Saved drafts are preserved.', 'sniptidy' ) . '</p>';
+					self::panel( true );
+					echo '</div>';
+				}, null, null, 'normal', 'high' );
+			}
+		} );
+		// SnipTidy beta.1 (M-2): a Dashboard notice only shows while output is paused, so it is never noise.
 		add_action( 'admin_notices', static function () {
-			if ( 'dashboard' === get_current_screen()?->id && current_user_can( 'manage_options' ) ) {
-				echo '<div id="sniptidy-safe-mode" class="notice inline" style="padding:10px 14px;border-left-color:#a83245">';
-				echo '<p><strong>SnipTidy</strong> · Pause snippet output if a change affects your site. Saved drafts are preserved.</p>';
-				self::panel( true );
-				echo '</div>';
+			if ( 'dashboard' === get_current_screen()?->id && current_user_can( 'manage_options' ) && Runtime::emergency() ) {
+				echo '<div class="notice notice-warning"><p><strong>SnipTidy</strong> · ' . esc_html__( 'Emergency Stop is on. Snippet output is paused.', 'sniptidy' ) . ' <a href="#sniptidy-safe-mode">' . esc_html__( 'Resume output', 'sniptidy' ) . '</a></p></div>';
 			}
 		} );
 	}
@@ -143,7 +152,8 @@ final class Controls {
 		}
 		foreach ( $actions as $key => $label ) {
 			if ( 'pause' === $key || ( 'activate' === $key && 'active' !== $status ) ) {
-				printf( '<button type="button" class="st-switch" role="switch" title="Toggle live output" aria-label="%s" aria-checked="%s" data-st-change="%s" data-id="%d" data-version="%d"><span aria-hidden="true"></span>%s</button> ', esc_attr__( 'Live output', 'sniptidy' ), 'pause' === $key ? 'true' : 'false', esc_attr( $key ), (int) $id, (int) $version, esc_html( 'pause' === $key ? ( Runtime::emergency() ? __( 'Paused', 'sniptidy' ) : __( 'On', 'sniptidy' ) ) : __( 'Off', 'sniptidy' ) ) );
+				// SnipTidy beta.1 (L-4): amber "Paused" style while Emergency Stop is on.
+				printf( '<button type="button" class="st-switch%s" role="switch" title="Toggle live output" aria-label="%s" aria-checked="%s" data-st-change="%s" data-id="%d" data-version="%d"><span aria-hidden="true"></span>%s</button> ', ( 'pause' === $key && Runtime::emergency() ) ? ' st-paused' : '', esc_attr__( 'Live output', 'sniptidy' ), 'pause' === $key ? 'true' : 'false', esc_attr( $key ), (int) $id, (int) $version, esc_html( 'pause' === $key ? ( Runtime::emergency() ? __( 'Paused', 'sniptidy' ) : __( 'On', 'sniptidy' ) ) : __( 'Off', 'sniptidy' ) ) );
 				continue;
 			}
 			printf( '<button type="button" class="button" data-st-change="%s" data-id="%d" data-version="%d">%s</button> ', esc_attr( $key ), (int) $id, (int) $version, esc_html( $label ) );

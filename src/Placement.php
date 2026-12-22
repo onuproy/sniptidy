@@ -111,7 +111,12 @@ final class Placement {
 				if ( 'all' !== $rules['content_type'] && $page->post_type !== $rules['content_type'] ) { $warnings[] = 'Content Type excludes the selected page or post.'; }
 			}
 		}
-		if ( !empty($rules['start_at']) && $rules['start_at'] > current_time('Y-m-d\TH:i') ) { $warnings[] = 'Scheduled to start ' . $rules['start_at'] . ' (site time).'; }
+		// SnipTidy beta.1 (L-8): show schedule dates in the site's date and time format.
+		$when = static function ( string $value ): string {
+			$date = date_create_immutable_from_format( '!Y-m-d\TH:i', $value, wp_timezone() );
+			return $date ? wp_date( get_option( 'date_format' ) . ' ' . get_option( 'time_format' ), $date->getTimestamp() ) : $value;
+		};
+		if ( !empty($rules['start_at']) && $rules['start_at'] > current_time('Y-m-d\TH:i') ) { $warnings[] = 'Scheduled to start ' . $when( $rules['start_at'] ) . ' (site time).'; }
 		if ( '' !== $rules['end_at'] && $rules['end_at'] <= current_time('Y-m-d\TH:i') ) { $warnings[] = 'End At is in the past. This snippet will not appear.'; }
 		if ( $excluded ) {
 			$found = get_posts( array( 'post__in'=>array_map('intval',$excluded), 'post_type'=>array('post','page'), 'post_status'=>array('publish','draft','private','future','pending'), 'numberposts'=>count($excluded) ) );
@@ -126,7 +131,7 @@ final class Placement {
 	public static function fields( array $item ): void {
 		$rules = $item['placement'] ?? self::parse( array(), 'css' );
 		$fields = array(
-			'position' => array( __( 'Insert At', 'sniptidy' ), array( 'head' => __( 'Header', 'sniptidy' ), 'body' => __( 'Body Start', 'sniptidy' ), 'footer' => __( 'Footer', 'sniptidy' ),
+			'position' => array( __( 'Insert At', 'sniptidy' ), array( 'head' => __( 'Site Head (<head>)', 'sniptidy' ), 'body' => __( 'Body Start', 'sniptidy' ), 'footer' => __( 'Footer', 'sniptidy' ),
 				'get_footer' => __( 'Before Theme Footer (get_footer)', 'sniptidy' ), 'get_sidebar' => __( 'Before Sidebar (get_sidebar)', 'sniptidy' ),
 				'before_content' => __( 'Before Content', 'sniptidy' ), 'after_content' => __( 'After Content', 'sniptidy' ),
 				'after_paragraph' => __( 'After Paragraph', 'sniptidy' ), 'shortcode' => __( 'Shortcode', 'sniptidy' ) ) ),
@@ -138,8 +143,11 @@ final class Placement {
 			<h2 id="st-place-title"><span class="dashicons dashicons-location-alt" aria-hidden="true"></span><?php esc_html_e( 'Placement', 'sniptidy' ); ?></h2>
 			<?php foreach ( $fields as $name => list( $label, $options ) ) : ?>
 				<label><?php echo esc_html( $label ); ?><select name="<?php echo esc_attr( $name ); ?>">
-				<?php foreach ( $options as $value => $text ) : ?>
-					<option value="<?php echo esc_attr( $value ); ?>" <?php selected( $rules[ $name ], $value ); ?>><?php echo esc_html( $text ); ?></option>
+				<?php foreach ( $options as $value => $text ) :
+					// SnipTidy beta.1: block themes never call get_footer/get_sidebar. Disable those choices unless a saved draft already uses one.
+					$skip = wp_is_block_theme() && in_array( $value, array( 'get_footer', 'get_sidebar' ), true ) && $rules[ $name ] !== $value;
+					?>
+					<option value="<?php echo esc_attr( $value ); ?>" <?php selected( $rules[ $name ], $value ); ?><?php disabled( $skip ); ?>><?php echo esc_html( $skip ? $text . ' · ' . __( 'not used by block themes', 'sniptidy' ) : $text ); ?></option>
 				<?php endforeach; ?>
 				</select></label>
 			<?php endforeach; ?>

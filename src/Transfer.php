@@ -25,15 +25,16 @@ final class Transfer {
 
 	public static function toolbar(): void {
 		?>
-		<details class="st-transfer" open>
-			<summary><?php esc_html_e( 'Import JSON', 'sniptidy' ); ?></summary>
+		<?php // SnipTidy beta.1 (L-14): the import page is a plain section, not a fold-out. ?>
+		<section class="st-transfer">
+			<h2><?php esc_html_e( 'Import JSON', 'sniptidy' ); ?></h2>
 			<form method="post" enctype="multipart/form-data" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
 				<?php self::fields( 0 ); ?>
-				<p><?php esc_html_e( 'Import one SnipTidy JSON file (up to 2 MiB) as a new inactive draft. Review the code, page IDs and schedule before publishing.', 'sniptidy' ); ?></p>
+				<p><?php esc_html_e( 'Import one SnipTidy JSON file (up to 2 MiB) as a new draft. It stays off until you publish it. Review the code, page IDs and schedule before publishing.', 'sniptidy' ); ?></p>
 				<label><?php esc_html_e( 'Source File', 'sniptidy' ); ?> <input type="file" name="draft" accept=".json,application/json" required></label>
 				<button type="submit" class="button button-primary" name="operation" value="import"><?php esc_html_e( 'Import Draft', 'sniptidy' ); ?></button>
 			</form>
-		</details>
+		</section>
 		<?php
 	}
 

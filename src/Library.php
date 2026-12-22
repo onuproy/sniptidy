@@ -204,11 +204,14 @@ final class Library {
 						</th>
 						<td><span class="st-lang" data-language="<?php echo esc_attr( $item->language ); ?>" title="<?php echo esc_attr( $languages[ $item->language ] ?? '—' ); ?>"><?php echo esc_html( isset( $languages[ $item->language ] ) ? $languages[$item->language] : '—' ); ?></span></td>
 						<td data-label="Placement"><?php $where = json_decode($item->settings_json ?? '{}',true)['position'] ?? '';
-						echo esc_html( 'xml' === $item->language ? 'Draft only' : ('head' === $where ? 'Header' : ucwords(str_replace('_',' ',$where))) );
+						echo esc_html( 'xml' === $item->language ? 'Draft only' : ('head' === $where ? __( 'Site Head', 'sniptidy' ) : ucwords(str_replace('_',' ',$where))) );
 						if ( 'shortcode' === $where ) : ?><button type="button" class="button" data-copy-embed="<?php echo (int)$item->id; ?>">Copy Shortcode</button><?php endif; ?>
 							<?php if ($rules && $item->language!=='xml') : ?><div class="st-muted"><?php echo esc_html(ucfirst($rules['device']).' screens · '.(array('all'=>'Everyone','logged_in'=>'Logged In','guest'=>'Guests Only')[$rules['audience']] ?? '')); ?></div><?php endif; ?></td>
 						<td data-label="Status">
 							<span class="st-status st-status-<?php echo esc_attr( $item->status ); ?>"><?php echo esc_html( $tabs[ $item->status ] ); ?></span>
+							<?php if ( 'active' === $item->status && Runtime::emergency() ) : // SnipTidy beta.1 (L-4). ?>
+								<br><span class="st-status-paused"><?php esc_html_e( 'Paused by Emergency Stop', 'sniptidy' ); ?></span>
+							<?php endif; ?>
 							<?php if ( 'inactive' === $item->status && ! $item->blank_source ) : ?><small class="st-unpublished">Unpublished draft v<?php echo (int) $item->revision_no; ?></small><?php endif; ?>
 							<?php if ('active'===$item->status && !empty($liveRules['start_at']) && $liveRules['start_at']>current_time('Y-m-d\TH:i')) : ?><div class="st-muted">Scheduled · <?php echo esc_html(str_replace('T',' ',$liveRules['start_at']).' '.wp_timezone_string()); ?></div><?php endif; ?>
 							<?php if ( 'active' === $item->status && (bool) $item->has_changes ) : ?>

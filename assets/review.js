@@ -99,7 +99,7 @@
 			['exclude_ids', __('Excluded IDs', 'sniptidy')],
 			['start_at', __('Start At', 'sniptidy')],
 			['end_at', __('End At', 'sniptidy')],
-			['device', __('Screen', 'sniptidy')]
+			['device', __('Screen Width', 'sniptidy')]
 		];
 		const value = (data, key) => {
 			if (key === 'paragraph' && data.position !== 'after_paragraph') return '—';

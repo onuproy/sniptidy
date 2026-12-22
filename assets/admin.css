@@ -307,8 +307,9 @@
  .st-layout #st-lifecycle { order:-1; }
  .st-layout .st-editor-head { order:-2; }
  .st-layout .st-placement { margin-top:18px; }
- .st-layout .st-versions { order:1; }
+ /* SnipTidy beta.1 (M-4): Placement and Conditional Logic come before Version History on narrow screens. */
  .st-layout aside section { order:2; }
+ .st-layout .st-versions { order:3; }
  .st-app .st-editor-main .CodeMirror { min-width:0; height:360px; }
 }
 @media (max-width:580px) {
@@ -453,7 +454,10 @@ dialog.st-review label select:focus { outline:2px solid Highlight; }
 .st-history-row strong{border-radius:6px;background:#e7edfa;color:#243f60;padding:5px 9px;font-size:12px}
 .st-history-row .st-live-marker{background:#dcf8ee;color:#065d51}
 dialog.st-restore[open]{display:flex;gap:10px;flex-wrap:wrap;width:min(580px,90vw);box-sizing:border-box}
-dialog.st-restore h2,dialog.st-restore p{flex:1 0 100%;margin:0 0 8px}dialog.st-restore .button{margin:0;white-space:nowrap}
+dialog.st-restore h2,dialog.st-restore p{flex:1 0 100%;margin:0 0 8px}dialog.st-restore .button{margin:0;white-space:nowrap;flex:1 1 auto}
+/* SnipTidy beta.1 (L-3): brand-green primary button in the restore dialog. */
+.st-app dialog.st-restore .button-primary{background:#087263;border-color:#087263;color:#fff}
+.st-app dialog.st-restore .button-primary:hover{background:#065b50;border-color:#065b50}
 @media(max-width:640px){dialog.st-restore .button{width:100%}}
 .st-app .st-feedback{right:auto;left:50%;transform:translateX(-50%);bottom:18px;pointer-events:none;max-width:min(440px,80vw);box-sizing:border-box}
 .st-app .st-recovery button.button.st-resume{background:#08695c;border-color:#08695c;color:#fff}.st-app .st-recovery button.button.st-resume:hover{background:#04584d;color:#fff}
@@ -586,3 +590,22 @@ dialog.st-restore h2,dialog.st-restore p{flex:1 0 100%;margin:0 0 8px}dialog.st-
 .st-app .st-table .st-row-actions > :is(.button,.st-switch) {justify-content:center;min-width:0;padding-inline:5px;margin:0}
 .st-app .st-table .st-row-actions > :is(.st-switch-reason,[data-st-change=activate].button,[data-st-change=restore]) {grid-column:1/-1}
 }
+
+/* SnipTidy beta.1 (L-2): the current draft row has nothing to restore. The button stays in the DOM for Compare. */
+.st-app .st-history-row .st-current-marker ~ .button[data-rev]{display:none}
+/* SnipTidy beta.1 (L-12): saved PHP draft with an error. */
+.st-app .st-php-check.st-php-error{background:#fdf0f0;border-inline-start:4px solid #b32d2e;color:#5c1717}
+/* SnipTidy beta.1 (M-2): icon and label spacing in the Emergency Stop button. */
+.st-recovery [data-st-stop] .dashicons{margin-inline-end:6px;vertical-align:middle}
+/* SnipTidy beta.1 (L-4): switches look paused while Emergency Stop is on. */
+.st-app .st-switch.st-paused[aria-checked=true]{color:#7a4b00;background:#fff6e0;border-color:#f0c97a}
+.st-app .st-switch.st-paused[aria-checked=true] span{background:#b7791f}
+.st-app .st-status-paused{display:inline-block;margin-top:4px;padding:2px 8px;border-radius:10px;background:#fff1ce;color:#7a4b00;font:600 12px/1.6 system-ui}
+/* SnipTidy beta.1 (L-13): settings form layout. */
+.st-app .st-settings-form{display:grid;gap:18px;max-width:560px}
+.st-app .st-settings-form fieldset{display:grid;gap:8px;border:0;padding:0;margin:0}
+.st-app .st-settings-form legend,.st-app .st-settings-form .st-field-label{font:600 14px/1.4 system-ui;color:#1d3349;margin-bottom:4px}
+.st-app .st-settings-form .description{margin:0;color:#50657a;font-size:13px}
+.st-app .st-settings-form input[type=number]{width:120px}
+/* SnipTidy beta.1 (L-14): minimum readable size for small helper text. */
+.st-app small,.st-app .st-muted{font-size:max(12px,0.8125rem)}

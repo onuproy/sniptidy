@@ -27,7 +27,7 @@ foreach (['sniptidy','sniptidy-import','sniptidy-settings','sniptidy-recovery'] 
 $_GET['page']=$slug;
 ob_start();SnipTidy\Admin::render();$html=ob_get_clean();
 if(defined('ST_UI_FIXTURE')) file_put_contents('QA146/nav6-'.$i.'.html',$html);
-$check(!str_contains($html,'st-stats') && str_contains($html,'st-shortcuts') && str_contains($html,['st-tabs','type="file"','name="pause_only"','Latest 20 incidents'][$i]),$slug);
+$check(!str_contains($html,'st-stats') && str_contains($html,'st-shortcuts') && str_contains($html,['st-tabs','type="file"','name="pause_only"','Recovery Log'][$i]),$slug);
 }
 unset($_GET['page']);
 foreach(['.a{overflow-wrap:anywhere; -webkit-box-orient:vertical; text-decoration:underline dotted}', '@layer demo{@container (width >= 768px){.a{color:oklch(80% 0.2 180)}}}', '.a::before{content:"→"}','@font-face{font-family:Example;src:url(https://example.org/a.woff2),url(https://example.org/a.woff)}'] as $css) $check(true===Runtime::validate('css',$css),$css);
@@ -41,7 +41,7 @@ $id=$draft['id'];
 try {
 $_GET['id']=$id;
 ob_start();SnipTidy\Admin::render();$editor=ob_get_clean();
-$check(str_contains($editor,'Older versions') && !str_contains($editor,'data-loading'),'editor renders');
+$check(str_contains($editor,'>Versions<') && !str_contains($editor,'data-loading'),'editor renders');
 if(defined('ST_UI_FIXTURE'))file_put_contents('QA146/editor5.html',preg_replace('/name="nonce"[^>]*>/','name="nonce" value="test">',$editor));
 $check(SnipTidy\Organize::save($id,'Examples','css, layout'),'save labels');
 $json=SnipTidy\Transfer::encode($id);

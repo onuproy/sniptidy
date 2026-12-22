@@ -370,7 +370,9 @@ function startSnippetEditor() {
 		if (offer.dataset.at !== pos.line + ':' + pos.ch) offer.replaceChildren();
 	});
 	let baseline;
-	const snapshot = () => JSON.stringify([source(), ...['id','language','title','target','device','position','page_id',...Object.keys(extraRules)].map(key=>fields[key].value)]);
+	// SnipTidy beta.1 (L-6): hidden fields that do not apply (page_id without Single, paragraph without After Paragraph) do not mark the form dirty.
+	const snapshot = () => JSON.stringify([source(), ...['id','language','title','target','device','position','page_id',...Object.keys(extraRules)].map(key=>
+		(key === 'page_id' && fields.target.value !== 'single') || (key === 'paragraph' && fields.position.value !== 'after_paragraph') ? '' : fields[key].value)]);
 	const changed = () => {
 		document.querySelector('.st-php-check')?.remove();
 		if (!busy && baseline && snapshot() === baseline) {

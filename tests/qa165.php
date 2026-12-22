@@ -15,7 +15,7 @@ $errors=SnipTidy\Diagnostics::issues('js',"const q = document.querySelector(\".p
 $check(array_column($errors,'line')===[2,4],'two JS errors preserve valid bindings');
 $row=(object)['language'=>'php','source'=>'echo "one";','id'=>400];
 $check(Runtime::output($row)==='one' && Runtime::output($row)==='one','repeated PHP output');
-$key=hash('sha256',serialize(['text-v1',get_current_blog_id(),$row->id,$row->source,get_bloginfo('name'),home_url(),get_locale()]));
+$key=hash('sha256',(string)wp_json_encode(['text-v1',get_current_blog_id(),$row->id,$row->source,get_bloginfo('name'),home_url(),get_locale()])); // beta.1 E3: key now uses wp_json_encode
 $check(wp_cache_get($key,'sniptidy_php')==='one','WordPress cache entry created');
 $row->source='echo "two";';
 $check(Runtime::output($row)==='two','PHP cache separates changed content');

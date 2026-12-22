@@ -429,7 +429,8 @@ final class Runtime {
 				if ( has_filter( 'esc_html' ) || has_filter( 'home_url' ) || has_filter( 'option_blogname' ) ) {
 					return self::formatted( 'php', $row->source );
 				}
-				$key = hash( 'sha256', serialize( array( 'text-v1', get_current_blog_id(), $row->id, $row->source, get_bloginfo('name'), home_url(), get_locale() ) ) ); // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.serialize_serialize -- Only used to build a cache key.
+				// SnipTidy beta.1 (E3): wp_json_encode instead of serialize for the cache key.
+				$key = hash( 'sha256', (string) wp_json_encode( array( 'text-v1', get_current_blog_id(), $row->id, $row->source, get_bloginfo('name'), home_url(), get_locale() ) ) );
 				$value = wp_cache_get( $key, 'sniptidy_php' );
 				if ( ! is_string( $value ) ) {
 					$value = self::formatted( 'php', $row->source );

@@ -2,6 +2,11 @@
 /**
  * Interpret a bounded PHP text-output subset. Never execute user PHP.
  *
+ * SnipTidy never executes user PHP. This file is a token interpreter for a small
+ * allow-listed text grammar (echo/print, quoted text, local variables, concatenation
+ * and a few text helpers). Output is plain text and is escaped before it is printed.
+ * There is no eval(), include or dynamic call anywhere in this file.
+ *
  * @license GPL-2.0-or-later
  */
 

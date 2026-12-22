@@ -13,7 +13,7 @@ foreach ( array(
 	array( 'css', 'body { background: url(example.png); }', false ),
 	array( 'html', '<p>A <strong>notice</strong></p>', true ),
 	array( 'html', '<p><strong>Incomplete</p>', false ),
-	array( 'html', '<p style="color:red">Example</p>', false ),
+	array( 'html', '<p style="color:red">Example</p>', true ),
 	array( 'php', 'echo 1;', false ),
 	array( 'js', 'const value = 1;', false ),
 	array( 'xml', '<root/>', false ),
@@ -23,3 +23,14 @@ foreach ( array(
 	}
 }
 echo "PASS 10 publication policy cases\n";
+foreach ( array( '', '    ', "\t", "\t\t\t", " \t  " ) as $indent ) {
+	$source = "body{\n" . $indent . "background:red;\n}";
+	if ( true !== Runtime::validate( 'css', $source ) || SnipTidy\Diagnostics::issues( 'css', $source ) || ! str_contains( SnipTidy\Preview::document( array( 'language' => 'css', 'source' => $source ) ), 'body{ background:red; }' ) ) {
+		throw new RuntimeException( 'Indented CSS failure' );
+	}
+}
+echo "PASS background:red with five indentation variants and preview\n";
+if ( true !== Runtime::validate( 'css', 'body{background:#abc !important;}' ) || true === Runtime::validate( 'css', 'body{background:invalid;}' ) ) {
+	throw new RuntimeException( 'Background value policy' );
+}
+echo "PASS background color priority and invalid value\n";

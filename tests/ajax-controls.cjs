@@ -79,3 +79,11 @@ test('cancelling archive or trash makes no request',async()=>{
 	}
 	assert.equal(f.sent.length,0);
 });
+
+test('list Off to On requires an explicit version confirmation',async()=>{
+ const f=fixture();
+ f.button.closest=()=>({dataset:{state:'inactive',draft:'10'},querySelector:()=>({textContent:'QA'})});
+ await f.click();
+ assert.equal(f.sent.length,0);
+ assert.equal(f.button.disabled,undefined);
+});

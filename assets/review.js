@@ -47,34 +47,70 @@
 		return { lines, coarse: !counts };
 	}
 
-	function compare(panel, draft) {
-		const live = draft.id && window.snipTidyReview?.live;
-		if (!live) {
-			element('p', panel, __('No live version to compare. Use Preview to check this draft.', 'sniptidy'));
-			return;
+	function versionPicker(panel, draft) {
+		const choices = [...document.querySelectorAll('#sniptidy-history [data-rev]')];
+		const selectors = element('div',panel,undefined,'st-preview-tools st-version-picker');
+		const left = element('select',selectors); left.setAttribute('aria-label','Compare from');
+		const right = element('select',selectors); right.setAttribute('aria-label','Compare to');
+		if (window.snipTidyReview?.live) left.add(new Option('Live','live'));
+		right.add(new Option('Editor','editor'));
+		for (const b of choices) for (const s of [left,right]) s.add(new Option('v'+b.dataset.number+(Number(b.dataset.number)===Number(window.snipTidyReview?.live?.revision_no)?' · Live':''),b.dataset.rev));
+		if (!window.snipTidyReview?.live && choices.length > 1) left.selectedIndex = 1;
+		const result = element('div',panel);
+		let generation = 0;
+		async function read(value) {
+			if (value === 'live') return window.snipTidyReview.live;
+			if (value === 'editor') return draft;
+			const body = new URLSearchParams({action:'sniptidy_lookup',nonce:snipTidyControls.nonce,id:draft.id,rev:value});
+			const data = await (await fetch(ajaxurl,{method:'POST',body})).json();
+			if (!data.success) throw Error();
+			return data.data;
 		}
+		async function render() {
+			const current = ++generation;
+			result.textContent = 'Loading…';
+			if (!left.value) { result.textContent = 'Save a draft first.'; return; }
+			try {
+				const [a,b] = await Promise.all([read(left.value),read(right.value)]);
+				if (generation !== current) return;
+				result.replaceChildren();
+				compare(result,{...b.placement,...b},a,left.selectedOptions[0].text,right.selectedOptions[0].text);
+			} catch { if (generation === current) result.textContent = 'Unable to load revisions.'; }
+		}
+		left.onchange = right.onchange = render;
+		render();
+	}
+	function compare(panel, draft, live, fromLabel, toLabel) {
 		const table = element('table', panel);
 		const header = element('tr', element('thead', table));
 		element('th', header, __('Setting', 'sniptidy'));
-		element('th', header, __('Live', 'sniptidy') + ' v' + live.revision_no);
-		element('th', header, __('Editor', 'sniptidy'));
+		element('th', header, fromLabel);
+		element('th', header, toLabel);
 		const body = element('tbody', table);
 		const settings = [
+			['title', __('Title', 'sniptidy')],
 			['language', __('Language', 'sniptidy')],
 			['position', __('Insert At', 'sniptidy')],
 			['target', __('Show On', 'sniptidy')],
 			['page_id', __('Page or Post ID', 'sniptidy')],
+			['paragraph', __('Paragraph Number', 'sniptidy')],
+			['audience', __('Audience', 'sniptidy')],
+			['content_type', __('Content Type', 'sniptidy')],
+			['exclude_ids', __('Excluded IDs', 'sniptidy')],
+			['start_at', __('Start At', 'sniptidy')],
+			['end_at', __('End At', 'sniptidy')],
 			['device', __('Screen', 'sniptidy')]
 		];
 		const value = (data, key) => {
+			if (key === 'paragraph' && data.position !== 'after_paragraph') return '—';
 			if (key === 'page_id' && data.target !== 'single') return '—';
 			const field = document.getElementById('sniptidy-form').elements[key];
 			if (key === 'device') return Array.from(field).find(o => o.value === data[key])?.parentElement.textContent.trim() || '—';
 			const option = Array.from(field?.options || []).find(o => o.value === data[key]);
-			return option?.textContent || String(data[key] ?? '—');
+			return option?.textContent || String(data[key] ?? '').trim() || '—';
 		};
 		for (const [key, label] of settings) {
-			const before = value({ ...live.placement, language: live.language }, key);
+			const before = value({ ...live.placement, title:live.title ?? live.placement?.title, language: live.language }, key);
 			const after = value(draft, key);
 			const row = element('tr', body);
 			element('th', row, label).scope = 'row';
@@ -87,7 +123,7 @@
 			element('p', panel, __('Code is unchanged.', 'sniptidy'));
 			return;
 		}
-		element('p', panel, __('− Live lines removed     + Editor lines added', 'sniptidy'));
+		element('p', panel, __('− Removed lines     + Added lines', 'sniptidy'));
 		if (coarse) element('p', panel, __('Large change shown as a single replacement.', 'sniptidy'));
 		const output = element('pre', panel);
 		output.dir = 'ltr';
@@ -116,22 +152,65 @@
 				status.textContent = typeof result.data === 'string' ? result.data : fallback;
 				return;
 			}
-			status.textContent = __('Private sample only. Page and theme conditions may differ on your site.', 'sniptidy');
-			const label = element('label', panel, __('Preview Width', 'sniptidy'));
-			const select = element('select', label);
-			select.add(new Option(__('Fit panel', 'sniptidy'), '100%'));
-			select.add(new Option(__('Mobile · 390px', 'sniptidy'), '390px'));
-			select.add(new Option(__('Desktop · 1200px', 'sniptidy'), '1200px'));
+			const looksLikeCSS = ['text','html'].includes(draft.language) && /^[^{}<>]+\{[^{}]*:[^{}]*\}/.test(draft.source.trim());
+			status.textContent = looksLikeCSS
+				? __('This looks like CSS. Select CSS in the editor to apply these styles.', 'sniptidy')
+				: draft.language === 'php'
+					? __('Private sample only. Page and audience rules are not simulated. Nothing was published.', 'sniptidy')
+					: __('Private sample · External images and fonts are blocked. Your site is unchanged.', 'sniptidy');
+			if (draft.position==='after_paragraph' && Number(draft.paragraph)>2) status.textContent='The sample has two paragraphs. Your selected paragraph is outside this preview.';
+			status.className = looksLikeCSS || (draft.position==='after_paragraph' && Number(draft.paragraph)>2) ? 'st-preview-hint' : 'st-preview-caption';
+			const tools = element('div', panel, undefined, 'st-preview-tools');
+			const modes = element('div', tools, undefined, 'st-device-modes');
+			modes.setAttribute('role', 'group');
+			modes.setAttribute('aria-label', __('Preview Width', 'sniptidy'));
+			const info = element('span', tools, '', 'st-preview-size');
+			const toggle = element('button', tools, __('Show Original', 'sniptidy'), 'button');
+			toggle.type = 'button';
+			toggle.classList.add('st-view-toggle');
+			toggle.hidden = !result.data.original;
 			const wrap = element('div', panel, undefined, 'st-frame-wrap');
 			const frame = document.createElement('iframe');
 			frame.title = __('Isolated draft preview', 'sniptidy');
-			frame.setAttribute('sandbox', '');
+			frame.setAttribute('sandbox', draft.language === 'js' ? 'allow-scripts' : '');
 			frame.referrerPolicy = 'no-referrer';
-			frame.srcdoc = result.data.html;
-			select.value = draft.device === 'mobile' ? '390px' : draft.device === 'desktop' ? '1200px' : '100%';
-			select.onchange = () => { frame.style.width = select.value; };
-			select.onchange();
+			let width = draft.device === 'mobile' ? 390 : draft.device === 'desktop' ? 1200 : 0;
+			let original = false;
+			const fit = () => {
+				const available = wrap.clientWidth;
+				if (!available || !wrap.clientHeight) return;
+				const size = width || available;
+				const scale = Math.min(1, available / size);
+				frame.style.width = size + 'px';
+				frame.style.height = Math.floor(wrap.clientHeight / scale) + 'px';
+				frame.style.left = Math.max(0, (available - size) / 2) + 'px';
+				frame.style.transform = 'scale(' + scale + ')';
+				info.textContent = draft.language.toUpperCase() + ' · ' + size + 'px · ' + Math.round(scale * 100) + '%';
+			};
+			const render = () => {
+				fit();
+				frame.srcdoc = original ? result.data.original : result.data.html;
+			};
+			for (const [label, size] of [[__('Fit', 'sniptidy'),0],[__('Desktop', 'sniptidy'),1200],[__('Tablet', 'sniptidy'),768],[__('Mobile', 'sniptidy'),390]]) {
+				const choice = element('button', modes, label);
+				choice.type = 'button';
+				choice.setAttribute('aria-pressed', String(size === width));
+				choice.onclick = () => {
+					width = size;
+					for (const child of modes.children) child.setAttribute('aria-pressed', String(child === choice));
+					render();
+				};
+			}
+			toggle.onclick = () => {
+				original = !original;
+				toggle.textContent = original ? __('Show Draft', 'sniptidy') : __('Show Original', 'sniptidy');
+				render();
+			};
 			wrap.append(frame);
+			render();
+			const observer = new ResizeObserver(fit);
+			observer.observe(wrap);
+			signal.addEventListener('abort', () => observer.disconnect(), { once: true });
 		} catch {
 			if (!signal.aborted) status.textContent = fallback;
 		}
@@ -144,23 +223,29 @@
 		event.preventDefault();
 		if (api.isBusy() || document.querySelector('dialog.st-review')) return;
 		const isPreview = button.id === 'st-preview';
+		const draft = isPreview ? api.read() : null;
 		const dialog = element('dialog', document.body, undefined, 'st-review');
 		const header = element('header', dialog);
-		const title = element('h2', header, isPreview ? __('Private Preview', 'sniptidy') : __('Compare with Live', 'sniptidy'));
+		const title = element('h2', header, isPreview ? __('Private Preview', 'sniptidy') : __('Compare Versions', 'sniptidy'));
 		title.id = 'st-review-title';
 		dialog.setAttribute('aria-labelledby', title.id);
 		const close = element('button', header, __('Close', 'sniptidy'), 'button');
 		close.type = 'button';
+		const icon = document.createElement('span');
+		icon.setAttribute('aria-hidden', 'true');
+		icon.textContent = '×';
+		close.prepend(icon);
 		close.onclick = () => dialog.close();
 		const panel = element('div', dialog, undefined, 'st-review-body');
 		const controller = new AbortController();
 		dialog.onclose = () => {
 			controller.abort();
 			dialog.remove();
+			if (isPreview) document.dispatchEvent(new Event('sniptidy:preview-closed'));
 			button.focus({ preventScroll: true });
 		};
 		dialog.showModal();
-		if (isPreview) preview(panel, api.read(), controller.signal);
-		else compare(panel, api.read());
+		if (isPreview) preview(panel, draft, controller.signal);
+		else versionPicker(panel, api.read());
 	});
 })();

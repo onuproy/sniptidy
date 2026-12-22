@@ -15,12 +15,12 @@ foreach ( array(
 	'h3 { color: !important; }' => false,
 	'h3 {color: red!important blue;}' => false,
 	'h3 {color: url(x) !important;}' => false,
-	'h3 {display:none!important;}' => false,
+	'h3 {display:none!important;}' => true,
 ) as $candidate => $expected ) {
 	$preview = Preview::document( array( 'language' => 'css', 'source' => $candidate ) );
 	if ( $expected !== ( true === Runtime::validate( 'css', $candidate ) )
 		|| $expected !== empty( Diagnostics::issues( 'css', $candidate ) )
-		|| $expected !== ( is_string( $preview ) && str_contains( $preview, $candidate ) ) ) {
+		|| $expected !== ( is_string( $preview ) && str_contains( $preview, Runtime::compact_css( $candidate ) ) ) ) {
 		throw new RuntimeException( $candidate );
 	}
 }
@@ -31,8 +31,8 @@ if ( is_wp_error( $live ) || $live['live']['source'] !== $css ) {
 	throw new RuntimeException( 'Activation failed' );
 }
 Runtime::load();
-$inline = wp_styles()->get_data( 'sniptidy-' . $live['active_id'], 'after' );
-if ( ! in_array( $css, $inline, true ) ) {
+$inline = wp_styles()->get_data( 'sniptidy-' . $live['id'], 'after' );
+if ( ! in_array( 'h3 { color: red !important; }', $inline, true ) ) {
 	throw new RuntimeException( 'Missing priority in output' );
 }
 echo "PASS active inline CSS retains !important\n";

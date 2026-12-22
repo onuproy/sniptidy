@@ -52,13 +52,28 @@ final class Lifecycle {
 				return new WP_Error( 'sniptidy_conflict', __( 'Reload the snippet and check its status.', 'sniptidy' ), array( 'status' => 409 ) );
 			}
 
+			if ( 'restore' === $action ) {
+				$published = $wpdb->get_var( $wpdb->prepare( "SELECT id FROM %i WHERE snippet_id=%d AND event_type='activate' LIMIT 1", $prefix . 'events', $id ) );
+				if ( $wpdb->last_error ) { return self::failure(); }
+				if ( ! $published ) { $next = 'draft'; }
+			}
 			$active = null;
+			// Only an explicit publish of a saved blank draft may stop an active revision.
+			if ( 'activate' === $action && 'active' === $row['status'] && ! empty( $row['draft_id'] )
+				&& $row['draft_id'] !== $row['active_id'] && isset( $row['source'] )
+				&& '' === trim( $row['source'], " \t\n\r\f\v" ) ) {
+				$action = 'pause';
+				$next = self::TRANSITIONS[ $action ][0];
+			}
 			if ( 'activate' === $action ) {
 				if ( Runtime::emergency() ) {
 					return new WP_Error( 'sniptidy_emergency', __( 'Activation is disabled in safe mode.', 'sniptidy' ), array( 'status' => 403 ) );
 				}
 				if ( ! $row['draft_id'] || ! isset( $row['language'], $row['source'] ) ) {
 					return self::failure();
+				}
+				if ( 'js' === $row['language'] && ! current_user_can( 'unfiltered_html' ) ) {
+					return new WP_Error( 'sniptidy_js_permission', __( 'Publishing JavaScript requires unfiltered_html.', 'sniptidy' ), array( 'status' => 403 ) );
 				}
 				$valid = Runtime::validate( $row['language'], $row['source'] );
 				if ( true !== $valid ) {
@@ -104,11 +119,29 @@ final class Lifecycle {
 				return self::failure();
 			}
 			$committed = true;
+			if ( ( $row['active_id'] ?? null ) !== $active ) {
+				self::invalidate( $row['live']['placement'] ?? null, $result['live']['placement'] ?? null );
+			}
 			return $result;
 		} finally {
 			if ( ! $committed ) {
 				$wpdb->query( 'ROLLBACK' );
 			}
 		}
+	}
+
+	// Invalidate both the old and new audience after the transaction has committed.
+	private static function invalidate( ?array ...$placements ): void {
+		$urls = array();
+		foreach ( array_filter( $placements ) as $rules ) {
+			$url = 'single' === $rules['target'] ? get_permalink( $rules['page_id'] ) : home_url( '/' );
+			if ( $url ) {
+				$urls[ $url ] = true;
+			}
+		}
+		foreach ( array_keys( $urls ) as $url ) {
+			do_action( 'litespeed_purge_url', $url );
+		}
+		do_action( 'sniptidy_output_changed', $placements );
 	}
 }

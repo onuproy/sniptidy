@@ -6,17 +6,26 @@ namespace SnipTidy;
 
 final class Controls {
 	public static function register(): void {
+		add_action( 'wp_ajax_sniptidy_purge', array( self::class, 'purge' ) );
 		add_action( 'wp_ajax_sniptidy_change', array( self::class, 'change' ) );
 		add_action( 'admin_post_sniptidy_emergency', array( self::class, 'toggle' ) );
 		add_action( 'admin_notices', static function () {
 			if ( 'dashboard' === get_current_screen()?->id && current_user_can( 'manage_options' ) ) {
+				echo '<div id="sniptidy-safe-mode" class="notice inline" style="padding:10px 14px;border-left-color:#a83245">';
+				echo '<p><strong>SnipTidy</strong> · Pause snippet output if a change affects your site. Saved drafts are preserved.</p>';
 				self::panel( true );
+				echo '</div>';
 			}
 		} );
 	}
 
 	public static function panel( bool $dashboard = false ): void {
+		global $wpdb;
 		$on = Runtime::emergency();
+		$count = (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM %i WHERE status='active'", $wpdb->prefix . 'sniptidy_snippets' ) );
+		if ( ! $on && isset( $_GET['st_resumed'] ) ) {
+			echo '<div role="status" class="st-feedback notice notice-success">' . esc_html__( 'Snippet output resumed.', 'sniptidy' ) . '</div>';
+		}
 		?>
 		<form class="st-recovery" method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
 			<input type="hidden" name="action" value="sniptidy_emergency">
@@ -25,10 +34,18 @@ final class Controls {
 			<?php if ( $on ) : ?>
 				<strong><?php esc_html_e( 'SnipTidy safe mode is on. All output is paused.', 'sniptidy' ); ?></strong>
 				<?php if ( ! self::forced() && current_user_can( 'edit_plugins' ) ) : ?>
-					<button class="button" type="submit"><?php esc_html_e( 'Resume all active snippets', 'sniptidy' ); ?></button>
+					<button class="button button-primary st-resume" type="submit"><?php esc_html_e( 'Resume all active snippets', 'sniptidy' ); ?></button>
 				<?php endif; ?>
 			<?php else : ?>
-				<button class="button" type="submit"><span class="dashicons dashicons-dismiss" aria-hidden="true"></span><?php echo $dashboard ? esc_html__( 'SnipTidy Emergency Stop', 'sniptidy' ) : esc_html__( 'Emergency Stop', 'sniptidy' ); ?></button>
+				<dialog id="st-stop-dialog" class="st-dialog" aria-labelledby="st-stop-title">
+					<p id="st-stop-title"><?php printf( 
+			/* translators: Number of active snippets. */
+			esc_html__( 'Pause output of all %d active snippets across the entire site?', 'sniptidy' ), (int) $count ); ?></p>
+					<button type="button" class="button" data-st-cancel autofocus>Cancel</button>
+					<button class="button button-primary" type="submit" name="confirmed" value="1">Pause All</button>
+				</dialog>
+				<?php wp_enqueue_script( 'sniptidy-stop', plugins_url( 'assets/stop.min.js', dirname( __DIR__ ) . '/sniptidy.php' ), array(), '0.1.0-alpha.14.6.7', true ); ?>
+				<button class="button" type="button" data-st-stop><span class="dashicons dashicons-dismiss" aria-hidden="true"></span><?php echo $dashboard ? esc_html__( 'SnipTidy Emergency Stop', 'sniptidy' ) : esc_html__( 'Emergency Stop', 'sniptidy' ); ?></button>
 			<?php endif; ?>
 		</form>
 		<?php
@@ -45,23 +62,54 @@ final class Controls {
 			wp_die( esc_html__( 'This recovery action is unavailable.', 'sniptidy' ), '', 403 );
 		}
 		check_admin_referer( 'sniptidy_emergency' );
+		if ( '1' === $stop && '1' !== ( $_POST['confirmed'] ?? '' ) ) { wp_die( esc_html__( 'Confirm Emergency Stop first.', 'sniptidy' ), '', 400 ); }
 		update_option( Runtime::OPTION, $stop );
 		if ( (bool) $stop !== Runtime::emergency() ) {
 			wp_die( esc_html__( 'Could not update safe mode.', 'sniptidy' ) );
 		}
-		wp_safe_redirect( admin_url( current_user_can( 'edit_plugins' ) ? 'admin.php?page=sniptidy' : 'index.php' ) );
+		$url = admin_url( current_user_can( 'edit_plugins' ) ? 'admin.php?page=sniptidy' : 'index.php' );
+		if (current_user_can('edit_plugins')) {
+			$query = wp_parse_url(wp_get_referer() ?: '',PHP_URL_QUERY);
+			parse_str((string)$query,$params);
+			foreach (array('s','status','st_order','language','st_folder','st_tag','paged') as $key) {
+				if (isset($params[$key]) && is_string($params[$key])) $url=add_query_arg($key,rawurlencode(sanitize_text_field($params[$key])),$url);
+			}
+		}
+		wp_safe_redirect( '0' === $stop ? add_query_arg( 'st_resumed', 1, $url ) : $url );
 		exit;
 	}
 
-	public static function buttons( int $id, int $version, string $status, ?string $language, bool $changed ): void {
+	public static function disabled_switch( int $id, string $reason ): void {
+		printf( '<button type="button" class="st-switch" role="switch" disabled aria-disabled="true" aria-checked="false" aria-label="%s" aria-describedby="st-reason-%d" data-id="%d" title="%s"><span aria-hidden="true"></span>%s</button> ', esc_attr__( 'Live output', 'sniptidy' ), (int) $id, (int) $id, esc_attr( $reason ), esc_html__( 'Off', 'sniptidy' ) );
+		printf( '<small class="st-switch-reason" id="st-reason-%d">%s</small>', (int) $id, esc_html( $reason ) );
+	}
+
+	public static function buttons( int $id, int $version, string $status, ?string $language, bool $changed, bool $blank = false, bool $editor = false, string $invalid = "" ): void {
 		$actions = array();
 		if ( in_array( $status, array( 'archived', 'trash' ), true ) ) {
-			$actions['restore'] = __( 'Restore Inactive', 'sniptidy' );
+			$actions['restore'] = __( 'Restore for Editing', 'sniptidy' );
 		} else {
-			if ( $changed && ! Runtime::emergency() && in_array( $language, array( 'css', 'html', 'text' ), true ) ) {
+			if ( $blank && $changed && 'active' === $status ) {
+				printf( '<button type="button" class="button" data-st-change="activate" data-id="%d" data-version="%d">%s</button> ', (int) $id, (int) $version, esc_html__( 'Publish Draft', 'sniptidy' ) );
+			}
+			if ( !$invalid && ! $blank && $changed && ! Runtime::emergency() && in_array( $language, array( 'css', 'html', 'text', 'js', 'php' ), true ) ) {
 				$actions['activate'] = 'active' === $status ? __( 'Publish Draft', 'sniptidy' ) : __( 'Activate', 'sniptidy' );
 			}
+			if ( $editor && 'active' !== $status && isset( $actions['activate'] ) ) {
+				printf( '<button type="button" class="button" data-st-change="activate" data-id="%d" data-version="%d">%s</button> ', (int) $id, (int) $version, esc_html__( 'Publish Draft', 'sniptidy' ) );
+			}
+			if ( 'active' !== $status && ! isset( $actions['activate'] ) ) {
+				$reason = match ( true ) {
+					'' !== $invalid => $invalid,
+					Runtime::emergency() => __( 'Emergency Stop is on. Resume output before activating.', 'sniptidy' ),
+					'xml' === $language => __( 'XML is draft-only.', 'sniptidy' ),
+					$blank => __( 'Add code and save to enable activation.', 'sniptidy' ),
+					default => __( 'Save a draft to enable activation.', 'sniptidy' ),
+				};
+				self::disabled_switch( $id, $reason );
+			}
 			if ( 'active' === $status ) {
+				if ($invalid) echo '<button class="button" disabled>Publish Draft</button><small class="st-switch-reason">'.esc_html($invalid).'</small>';
 				$actions['pause'] = __( 'Deactivate', 'sniptidy' );
 			}
 			$actions['archive'] = __( 'Archive', 'sniptidy' );
@@ -71,10 +119,40 @@ final class Controls {
 		}
 		foreach ( $actions as $key => $label ) {
 			if ( 'pause' === $key || ( 'activate' === $key && 'active' !== $status ) ) {
-				printf( '<button type="button" class="st-switch" role="switch" aria-label="%s" aria-checked="%s" data-st-change="%s" data-id="%d" data-version="%d"><span aria-hidden="true"></span>%s</button> ', esc_attr__( 'Live output', 'sniptidy' ), 'pause' === $key ? 'true' : 'false', esc_attr( $key ), $id, $version, esc_html( 'pause' === $key ? __( 'On', 'sniptidy' ) : __( 'Off', 'sniptidy' ) ) );
+				printf( '<button type="button" class="st-switch" role="switch" title="Toggle live output" aria-label="%s" aria-checked="%s" data-st-change="%s" data-id="%d" data-version="%d"><span aria-hidden="true"></span>%s</button> ', esc_attr__( 'Live output', 'sniptidy' ), 'pause' === $key ? 'true' : 'false', esc_attr( $key ), (int) $id, (int) $version, esc_html( 'pause' === $key ? ( Runtime::emergency() ? __( 'Paused', 'sniptidy' ) : __( 'On', 'sniptidy' ) ) : __( 'Off', 'sniptidy' ) ) );
 				continue;
 			}
-			printf( '<button type="button" class="button" data-st-change="%s" data-id="%d" data-version="%d">%s</button> ', esc_attr( $key ), $id, $version, esc_html( $label ) );
+			printf( '<button type="button" class="button" data-st-change="%s" data-id="%d" data-version="%d">%s</button> ', esc_attr( $key ), (int) $id, (int) $version, esc_html( $label ) );
+		}
+	}
+
+	public static function purge(): void {
+		global $wpdb;
+		check_ajax_referer( 'sniptidy_draft', 'nonce' );
+		if ( ! current_user_can('manage_options') || ! current_user_can('edit_plugins') || ! Schema::ready() ) { wp_send_json_error( 'Permission denied.',403 ); }
+		if ( isset( $_POST['list_trash'] ) ) {
+			$rows = $wpdb->get_results( $wpdb->prepare( "SELECT id,lock_version,title FROM %i WHERE status='trash'", $wpdb->prefix.'sniptidy_snippets' ), ARRAY_A );
+			wp_send_json_success( $rows );
+		}
+		if ( 'delete' !== ($_POST['confirmed'] ?? '') || ! self::delete_trashed( absint($_POST['id'] ?? 0), absint($_POST['version'] ?? 0) ) ) { wp_send_json_error( 'Cannot delete. Refresh Trash and check the current revision.',409 ); }
+		wp_send_json_success();
+	}
+
+	public static function delete_trashed( int $id, int $version ): bool {
+		global $wpdb;
+		if ( ! $id || ! current_user_can('manage_options') || ! current_user_can('edit_plugins') || false === $wpdb->query('START TRANSACTION') ) { return false; }
+		$done = false;
+		$table = $wpdb->prefix.'sniptidy_';
+		try {
+			if ( ! $wpdb->get_var( $wpdb->prepare( "SELECT id FROM %i WHERE id=%d AND status='trash' AND lock_version=%d FOR UPDATE", $table.'snippets', $id, $version ) ) ) { return false; }
+			foreach ( array('links','jobs','autosaves','events','revisions') as $name ) {
+				if ( false === $wpdb->delete( $table.$name, array('snippet_id'=>$id) ) ) { return false; }
+			}
+			if ( 1 !== $wpdb->delete( $table.'snippets', array('id'=>$id) ) ) { return false; }
+			$done = false !== $wpdb->query('COMMIT');
+			return $done;
+		} finally {
+			if ( ! $done ) { $wpdb->query('ROLLBACK'); }
 		}
 	}
 

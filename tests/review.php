@@ -22,7 +22,9 @@ $expect( is_wp_error( Lifecycle::change( $id, $next['lock_version'], 'activate' 
 $expect( Storage::get( $id )['live']['source'] === $css, 'Failed publication preserves live' );
 $html = Preview::document( array( 'source' => $css, 'language' => 'css', 'device' => 'mobile' ) );
 $expect( str_contains( $html, 'default-src' ) && str_contains( $html, '@media (max-width: 767px)' ) && str_contains( $html, $css ), 'Restricted sample rendering' );
-$expect( is_wp_error( Preview::document( array( 'language' => 'php', 'source' => 'echo 1;' ) ) ), 'Draft-only language blocked' );
+$expect( is_wp_error( Preview::document( array( 'language' => 'xml', 'source' => '<hello/>' ) ) ), 'Draft-only language blocked' );
 $expect( str_contains( Preview::document( array( 'language' => 'text', 'source' => '<p>Hello</p>' ) ), '&lt;p&gt;' ), 'Text remains literal' );
 $expect( Storage::get( $id )['lock_version'] === $next['lock_version'], 'Preview is read-only' );
 Lifecycle::change( $id, $next['lock_version'], 'trash' );
+$sample = Preview::document( array( 'language' => 'html', 'source' => '<h3>Html test Tag</h3>', 'position' => 'shortcode' ) );
+$expect( str_contains( $sample, '<div class="sniptidy-output"><h3>Html test Tag</h3></div>' ) && ! str_contains( $sample, ':where(.sniptidy-output){padding' ), 'Shortcode heading without preview padding' );

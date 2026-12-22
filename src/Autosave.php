@@ -19,8 +19,7 @@ final class Autosave {
 		if ( ! self::allowed() ) {
 			return;
 		}
-		wp_enqueue_script( 'sniptidy-autosave', plugins_url( 'assets/autosave.js', dirname( __DIR__ ) . '/sniptidy.php' ), array( 'sniptidy-admin' ), '0.1.0-alpha.10', true );
-		wp_localize_script( 'sniptidy-autosave', 'snipRecovery', array(
+		wp_localize_script( 'sniptidy-admin', 'snipRecovery', array(
 			'available' => __( 'Private Recovery Copy Available', 'sniptidy' ),
 			'stale'     => __( 'A newer draft exists. Recover the older edits as a new copy.', 'sniptidy' ),
 			'confirm'   => __( 'Replace the text currently in the editor?', 'sniptidy' ),
@@ -29,7 +28,7 @@ final class Autosave {
 			'failed'    => __( 'Recovery unavailable or changed in another tab. Keep this tab open and save your edits manually.', 'sniptidy' ),
 		) );
 		?>
-		<div id="st-recovery" data-id="<?php echo (int) $id; ?>">
+		<div id="st-recovery" data-user="<?php echo (int) get_current_user_id(); ?>" data-id="<?php echo (int) $id; ?>">
 			<span role="status"></span>
 			<span class="st-recovery-actions" hidden>
 				<button type="button" class="button" id="st-recover"><?php esc_html_e( 'Recover', 'sniptidy' ); ?></button>
@@ -107,9 +106,9 @@ final class Autosave {
 				}
 				$data = compact( 'id', 'version', 'source', 'title' );
 				$data['language'] = $lang;
-				foreach ( array( 'position', 'target', 'device', 'page_id' ) as $field ) {
+				foreach ( array( 'position', 'target', 'device', 'page_id', 'paragraph', 'audience', 'content_type', 'exclude_ids', 'start_at', 'end_at' ) as $field ) {
 					if ( isset( $input[ $field ] ) && is_scalar( $input[ $field ] ) ) {
-						$data[ $field ] = substr( (string) $input[ $field ], 0, 24 );
+						$data[ $field ] = substr( (string) $input[ $field ], 0, 'exclude_ids' === $field ? 1024 : 24 );
 					}
 				}
 				$data['token']    = wp_generate_uuid4();
@@ -124,7 +123,7 @@ final class Autosave {
 				}
 			}
 			$done = false !== $wpdb->query( 'COMMIT' );
-			return $done ? array( 'copy' => 'read' === $op ? $data : null, 'token' => $data['token'] ?? '', 'version' => (int) ( $base->lock_version ?? 0 ) ) : $error;
+			return $done ? array( 'saved' => $row->saved_gmt ?? '', 'copy' => 'read' === $op ? $data : null, 'token' => $data['token'] ?? '', 'version' => (int) ( $base->lock_version ?? 0 ) ) : $error;
 		} finally {
 			if ( ! $done ) {
 				$wpdb->query( 'ROLLBACK' );

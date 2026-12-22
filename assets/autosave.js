@@ -1,5 +1,5 @@
 /* global ajaxurl, snipRecovery */
-(() => {
+function startSnippetRecovery() {
 	const panel = document.getElementById('st-recovery');
 	if (!panel) return;
 	const api = window.snipTidyDraft;
@@ -18,10 +18,22 @@
 		});
 	}
 	async function send(op, data) {
+		if (Number(data.id) === 0) {
+			if (!history.state?.snipNew) history.replaceState({...history.state, snipNew:crypto.getRandomValues(new Uint32Array(4)).join('-')}, '', location.href);
+			const key = 'sniptidy:' + location.pathname + ':' + panel.dataset.user + ':' + history.state.snipNew;
+			if (op === 'write') sessionStorage.setItem(key, JSON.stringify({...data, id:0, version:0}));
+			if (op === 'discard') sessionStorage.removeItem(key);
+			const copy = JSON.parse(sessionStorage.getItem(key) || 'null');
+			token = copy ? key : '';
+			return {copy,version:0};
+		}
 		const body = new URLSearchParams({ ...data, op, nonce, token, action: 'sniptidy_autosave' });
 		const response = await fetch(ajaxurl, { method: 'POST', body });
 		const result = await response.json();
-		if (!result.success) throw new Error();
+		if (!result.success) {
+			if (response.status === 409) { clearTimeout(timer); blocked = true; status.textContent = 'Recovery paused. This snippet changed in another tab.'; return {copy:null}; }
+			throw new Error();
+		}
 		token = result.data.token;
 		return result.data;
 	}
@@ -31,11 +43,11 @@
 		token = '';
 		blocked = false;
 		status.textContent = '';
-		const { copy, version } = await send('read', { id });
+		const { copy, version, saved } = await send('read', { id });
 		if (!copy) return;
 		const stale = Number(version) !== copy.version || Number(api.read().version) !== copy.version;
 		pending = { copy, stale };
-		status.textContent = stale ? snipRecovery.stale : snipRecovery.available;
+		status.textContent = (stale ? snipRecovery.stale : snipRecovery.available) + (saved ? ' · '+new Date(saved.replace(' ','T')+'Z').toLocaleString() : '');
 		controls.hidden = false;
 	}
 	function schedule() {
@@ -45,8 +57,10 @@
 			if (api.isBusy()) return schedule();
 			const data = api.read();
 			await send('write', data);
-			status.textContent = snipRecovery.saved;
-		}), 2000);
+			if (blocked) return;
+			if (!api.isDirty()) return;
+			status.textContent = snipRecovery.saved+' · '+new Date().toLocaleTimeString();
+		}), 3500);
 	}
 	recover.onclick = async () => {
 		if (!pending || api.isBusy() || (edited && !await window.snipTidyConfirm(snipRecovery.confirm))) return;
@@ -75,12 +89,23 @@
 		edited = true;
 		schedule();
 	});
+	document.addEventListener('sniptidy:reverted', () => {
+		edited = false;
+		clearTimeout(timer);
+		enqueue(async () => {
+			if (token && !pending) await send('discard', {id:api.read().id});
+			if (!pending) status.textContent = '';
+		});
+	});
 	document.addEventListener('sniptidy:saved', event => {
 		clearTimeout(timer);
 		edited = false;
 		const id = Number(event.detail.previousId);
 		enqueue(async () => {
-			if (token && !pending) await send('discard', { id });
+			if (token && !pending) {
+				if (id) await send('discard', { id });
+				else if (token.startsWith('sniptidy:')) sessionStorage.removeItem(token);
+			}
 			await load(api.read().id);
 		});
 	});
@@ -91,4 +116,6 @@
 	if (!['trash','archived'].includes(document.querySelector('#st-lifecycle strong')?.dataset.status)) {
 		enqueue(() => load(panel.dataset.id));
 	}
-})();
+ }
+if (window.snipTidyDraft) startSnippetRecovery();
+else document.addEventListener('sniptidy:ready',startSnippetRecovery,{once:true});

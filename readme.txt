@@ -8,55 +8,86 @@ Stable tag: 0.1.0-beta.1
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
-Safe, versioned CSS, HTML and text snippets with drafts, private preview, placement rules and one-click Emergency Stop.
+Add CSS, HTML and text snippets without the risk. Drafts, private preview, version history, smart placement and a one-click Emergency Stop.
 
 == Description ==
 
-SnipTidy gives you one tidy place for the small changes every site needs: a style fix, a notice bar, a tracking-free embed or a line of text in the footer. Every change starts as a draft, gets checked before it can go live, and keeps a full version history.
+**Small site changes should not break your site.** SnipTidy gives you one tidy place for the little things every WordPress site needs: a style fix, a notice bar, a video embed, a line in the footer. Every change starts as a draft. It is checked before it can go live. And every version is kept, so you can always go back.
 
-SnipTidy is built for safety first. It never runs your code as PHP or JavaScript. Each snippet is checked against a strict allow-list before it can be published, so a typo cannot break your site.
+= Why SnipTidy =
+
+* **Safe by design.** SnipTidy never runs the code you type as PHP or JavaScript. Every snippet is checked against a strict allow-list before it can be published.
+* **Draft first, publish later.** Saving never touches your live site. Visitors keep seeing the live version until you publish.
+* **Every version kept.** Compare any two versions line by line and restore an old one in one click.
+* **One-click Emergency Stop.** Pause every snippet on the site at once, from any SnipTidy screen or the Dashboard.
+* **Automatic recovery.** If published output fails on the server, SnipTidy restores the last working version or pauses that snippet, and logs it.
+* **Built for WordPress.** Native admin look, works with block and classic themes, clears LiteSpeed Cache for you, and is fully translatable.
 
 = Snippet types =
 
-* **CSS** – modern CSS with media queries, custom properties, grid, flexbox, animations and @font-face. Dangerous constructs such as @import, script breakouts and expressions are blocked.
-* **HTML** – common content markup, images, tables, YouTube and Vimeo embeds. Scripts and event handlers are never allowed.
-* **Text** – plain text that is always shown exactly as written.
-* **PHP text output** – a small, safe interpreter for simple text output such as the site name or a formatted line. PHP code is never executed.
-* **DOM actions** – simple page changes such as setting text, toggling a class or changing a colour, written as short action lines. Your text is turned into data for a fixed, built-in script.
-* **XML** – draft-only storage with syntax checking.
+* **CSS** – modern CSS with media queries, custom properties, grid, flexbox, animations and @font-face. Risky rules such as @import, script breakouts and expressions are blocked.
+* **HTML** – content markup, images, tables, YouTube and Vimeo embeds. Scripts and event handlers are never allowed.
+* **Plain text** – shown exactly as written.
+* **PHP text output** – a small, safe interpreter for simple dynamic text such as the site name or a copyright line. Your PHP is read, never executed.
+* **JavaScript DOM actions** – simple page changes such as setting text, toggling a class or changing a colour, one action per line. Your lines become data for a fixed, built-in script.
+* **XML** – draft-only storage with syntax checks.
 
-= Drafts, preview and versions =
+= A smart editor =
 
-* Save drafts at any time. Saving never changes your live site.
-* Publish when you are ready. The live version stays in place until you publish a new one.
-* Preview any draft privately in a sandboxed window at desktop, tablet and mobile size.
-* Compare any two versions and restore an older one as a new draft, with or without its settings.
+* Syntax highlighting, line numbers and live error checks as you type, with the exact line and a plain-language fix.
+* Suggestions (Ctrl + Space) for CSS properties and values.
+* Undo, redo and Save Draft keyboard shortcuts.
 * A private recovery copy keeps unsaved edits if your browser closes.
 * Two people editing the same snippet cannot overwrite each other.
 
-= Placement and conditions =
+= Private preview and version history =
 
-* Insert in the page head, after the body opens, in the footer, before or after the content, after a chosen paragraph, or with a shortcode.
-* Show on the whole site, the front page or a chosen page or post.
-* Show on all screens, desktop only or mobile only, with your own breakpoint.
-* Show to everyone, logged-in users only or guests only.
-* Limit to pages or posts, exclude chosen IDs and schedule a start and end time in your site's time zone.
-* Clear warnings when rules can never match.
+* Preview any draft privately in a sandboxed window at desktop, tablet and mobile size. Your site is not changed.
+* Compare the live version, the editor and any saved version side by side, settings and code.
+* Restore an older version as a new draft, or copy the live version back to the editor.
+
+= Placement and conditional logic =
+
+* **Insert At:** Site Head (<head>), after the body opens, footer, before or after the post content, after a chosen paragraph, theme footer and sidebar hooks, or anywhere with the [sniptidy] shortcode.
+* **Show On:** the whole site, the front page, or one chosen page or post.
+* **Screen Width:** all screens, desktop only or mobile only, with your own breakpoint.
+* **Audience:** everyone, logged-in users or guests.
+* **Content Type:** pages only or posts only, and exclude chosen pages or posts.
+* **Schedule:** start and end date and time in your site time zone.
+* Clear warnings when a rule can never match, so nothing fails silently.
+
+= Organise and move =
+
+* Library with status tabs (Draft, Active, Inactive, Archived, Trash), search, language filter and sort.
+* Folders and tags for each snippet, plus Duplicate.
+* Bulk Turn Off, Archive and Trash.
+* Export any snippet as JSON and import it on another site. Imported snippets start as drafts and stay off until you publish them.
 
 = Safety tools =
 
-* **Emergency Stop** pauses all snippet output across the site with one click. Resume brings it back.
-* Add `define( 'SNIPTIDY_SAFE_MODE', true );` to wp-config.php to pause all output without logging in.
+* **Emergency Stop** on every SnipTidy screen and as a Dashboard widget. Resume brings everything back.
+* **Safe mode without logging in:** add `define( 'SNIPTIDY_SAFE_MODE', true );` to wp-config.php.
+* **Recovery Log** lists every automatic restore or pause.
 * Archive and Trash keep old snippets out of the way without losing them.
-* Import and export snippets as JSON files. Imported snippets start inactive.
+
+= Coming next =
+
+SnipTidy 1.0 focuses on safe snippets. These are planned for later versions:
+
+* Advanced PHP snippets for hooks and functions, with error protection.
+* Advanced JavaScript beyond DOM actions.
+* More HTML elements and CSS features.
+* More conditional logic rules, such as user role, URL and post category.
+
+Have an idea? Post it in the support forum.
 
 = Who can use it =
 
-Only administrators who can edit plugins (`manage_options` and `edit_plugins`) can create, edit or publish snippets. If your site sets `DISALLOW_FILE_EDIT`, SnipTidy shows a notice and editing is disabled.
+Only administrators who can edit plugins (`manage_options` and `edit_plugins`) can create, edit or publish snippets. Publishing CSS also needs the `edit_css` or `unfiltered_html` capability. If your site sets `DISALLOW_FILE_EDIT`, SnipTidy shows a notice and editing is disabled.
 
 = Privacy =
 
-SnipTidy itself does not contact any external service, does not track you and does not add credit links to your site. Images, fonts and video embeds that you add to HTML or CSS snippets load from the addresses you enter, so use HTTPS sources you trust. It clears the LiteSpeed Cache automatically when that plugin is active, so visitors see your changes right away.
+SnipTidy itself does not contact any external service, does not track you and does not add credit links to your site. Images, fonts and video embeds that you add to HTML or CSS snippets load from the addresses you enter, so use HTTPS sources you trust. When LiteSpeed Cache is active, SnipTidy clears its cache after you publish, so visitors see your changes right away.
 
 == Installation ==
 
@@ -101,20 +132,20 @@ Every minified file ships with its readable source in the assets folder. editor.
 
 == Screenshots ==
 
-1. The snippet library with status tabs, language filter and bulk actions.
-2. The editor with live checks, version history and the Live Output panel.
-3. Placement, screen width, audience, content type and schedule rules.
-4. Private preview at desktop, tablet and mobile size.
-5. Compare two versions before restoring an older draft.
+1. Snippet library with status tabs, filters, folders, tags and bulk actions.
+2. Smart editor with live error checks, Live Output panel and placement rules.
+3. Conditional logic: screen width, audience, content type and schedule.
+4. Private preview at desktop, tablet and mobile size. Your site is not changed.
+5. Compare versions, settings and code, before you restore or publish.
 
 == Changelog ==
 
 = 0.1.0-beta.1 =
-* Feature freeze release candidate track. See CHANGELOG.md in the source repository for the full list.
+* Feature freeze release candidate track. See CHANGELOG-beta1.md in the source repository for the full list.
 * Added uninstall cleanup, direct-access guards, input sanitizing and a single version constant.
 * Security: closed an inline-style url() entity bypass, blocked CSS attribute-selector data leaks and framework directive attributes.
 * Performance: validation verdicts and rendered output are cached per revision.
-* Usability: clearer error messages, a visible resume notice, a dismissible Dashboard panel and a better mobile editor order.
+* Usability: clearer error messages, a visible resume notice, an Emergency Stop Dashboard widget you can hide, and a better mobile editor order.
 
 = 0.1.0-alpha.14.6.7 =
 * Corrected PHP text cache eligibility and added staging documentation.

@@ -1,7 +1,7 @@
 <?php
 /**
  * Plugin Name: SnipTidy
- * Plugin URI: https://onuproy.dev/
+ * Plugin URI: https://github.com/onuproy/sniptidy
  * Description: Safe, versioned CSS, HTML and text snippets with drafts, private preview, placement rules and one-click Emergency Stop.
  * Version: 0.1.0
  * Author: Onup Roy

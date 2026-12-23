@@ -4,7 +4,7 @@ Tags: snippets, custom css, header footer, html, code
 Requires at least: 6.8
 Tested up to: 7.2
 Requires PHP: 8.2
-Stable tag: 0.1.0-beta.2
+Stable tag: 0.1.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -140,28 +140,15 @@ Every minified file ships with its readable source in the assets folder. editor.
 
 == Changelog ==
 
-= 0.1.0-beta.2 =
-* Security: CSS that pairs attribute-value selectors with url() is now refused across the whole stylesheet, including @keyframes and @container. unicode-range only works with fonts on your own site. More script-library data attributes are blocked.
-* Turning a snippet back on restores its last live version. A newer draft stays a draft until you publish it.
-* Import shows a clear, specific error on the Import page.
-* PHP checks list every unsupported line, not only the first, and blocked functions are shown in red.
-* JavaScript actions that find no supported element now say so in the browser console.
-* Before Theme Footer and Before Sidebar stay disabled on block themes.
-
-= 0.1.0-beta.1 =
-* Feature freeze release candidate track. See CHANGELOG-beta1.md in the source repository for the full list.
-* Added uninstall cleanup, direct-access guards, input sanitizing and a single version constant.
-* Security: closed an inline-style url() entity bypass, blocked CSS attribute-selector data leaks and framework directive attributes.
-* Performance: validation verdicts and rendered output are cached per revision.
-* Usability: clearer error messages, a visible resume notice, an Emergency Stop Dashboard widget you can hide, and a better mobile editor order.
-
-= 0.1.0-alpha.14.6.7 =
-* Corrected PHP text cache eligibility and added staging documentation.
+= 0.1.0 =
+* First public release.
+* CSS, HTML, plain text, PHP text output, JavaScript DOM actions and XML (draft only) snippets.
+* Drafts, private preview at desktop, tablet and mobile size, and full version history with line-by-line compare.
+* Placement rules, page conditions, schedules, folders and tags.
+* Automatic recovery, Emergency Stop and a Recovery Log.
+* JSON import and export of drafts.
 
 == Upgrade Notice ==
 
-= 0.1.0-beta.2 =
-Security and usability fixes from live release testing.
-
-= 0.1.0-beta.1 =
-Beta release. Back up your database before updating.
+= 0.1.0 =
+First public release.

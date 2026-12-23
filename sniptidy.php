@@ -3,7 +3,7 @@
  * Plugin Name: SnipTidy
  * Plugin URI: https://onuproy.dev/
  * Description: Safe, versioned CSS, HTML and text snippets with drafts, private preview, placement rules and one-click Emergency Stop.
- * Version: 0.1.0-beta.1
+ * Version: 0.1.0-beta.2
  * Author: Onup Roy
  * Author URI: https://onuproy.dev/
  * Requires at least: 6.8
@@ -18,7 +18,7 @@ namespace SnipTidy;
 defined( 'ABSPATH' ) || exit;
 
 // SnipTidy beta.1: one version constant for every asset handle (was hard-coded in 6 places).
-const SNIPTIDY_VERSION = '0.1.0-beta.1';
+const SNIPTIDY_VERSION = '0.1.0-beta.2';
 // SnipTidy beta.1: bumped when validation rules change, so cached verdicts and output are rebuilt.
 const SNIPTIDY_VALIDATOR = '2';
 

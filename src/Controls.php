@@ -70,7 +70,7 @@ final class Controls {
 				<dialog id="st-stop-dialog" class="st-dialog" aria-labelledby="st-stop-title">
 					<p id="st-stop-title"><?php printf( 
 			/* translators: Number of active snippets. */
-			esc_html__( 'Pause output of all %d active snippets across the entire site?', 'sniptidy' ), (int) $count ); ?></p>
+			esc_html( _n( 'Pause output of the %d active snippet across the entire site?', 'Pause output of all %d active snippets across the entire site?', (int) $count, 'sniptidy' ) ), (int) $count ); // SnipTidy beta.2: singular wording for one snippet. ?></p>
 					<button type="button" class="button" data-st-cancel autofocus>Cancel</button>
 					<button class="button button-primary" type="submit" name="confirmed" value="1">Pause All</button>
 				</dialog>
@@ -150,7 +150,21 @@ final class Controls {
 		if ( 'trash' !== $status ) {
 			$actions['trash'] = __( 'Trash', 'sniptidy' );
 		}
+		// SnipTidy beta.2: an Off snippet whose newer draft was never published turns back on with its last live version.
+		$resume = null;
+		if ( 'inactive' === $status && isset( $actions['activate'] ) ) {
+			global $wpdb;
+			$previous = Lifecycle::paused_revision( $id );
+			$draft    = (int) $wpdb->get_var( $wpdb->prepare( 'SELECT draft_id FROM %i WHERE id = %d', $wpdb->prefix . 'sniptidy_snippets', $id ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
+			if ( $previous && (int) $previous['id'] !== $draft && true === Runtime::validate( $previous['language'], $previous['source'] ) ) {
+				$resume = (int) $previous['revision_no'];
+			}
+		}
 		foreach ( $actions as $key => $label ) {
+			if ( 'activate' === $key && null !== $resume ) {
+				printf( '<button type="button" class="st-switch" role="switch" title="%s" aria-label="%s" aria-checked="false" data-st-change="resume" data-live="%d" data-id="%d" data-version="%d"><span aria-hidden="true"></span>%s</button> ', esc_attr__( 'Turn the last live version back on', 'sniptidy' ), esc_attr__( 'Live output', 'sniptidy' ), (int) $resume, (int) $id, (int) $version, esc_html__( 'Off', 'sniptidy' ) );
+				continue;
+			}
 			if ( 'pause' === $key || ( 'activate' === $key && 'active' !== $status ) ) {
 				// SnipTidy beta.1 (L-4): amber "Paused" style while Emergency Stop is on.
 				printf( '<button type="button" class="st-switch%s" role="switch" title="Toggle live output" aria-label="%s" aria-checked="%s" data-st-change="%s" data-id="%d" data-version="%d"><span aria-hidden="true"></span>%s</button> ', ( 'pause' === $key && Runtime::emergency() ) ? ' st-paused' : '', esc_attr__( 'Live output', 'sniptidy' ), 'pause' === $key ? 'true' : 'false', esc_attr( $key ), (int) $id, (int) $version, esc_html( 'pause' === $key ? ( Runtime::emergency() ? __( 'Paused', 'sniptidy' ) : __( 'On', 'sniptidy' ) ) : __( 'Off', 'sniptidy' ) ) );

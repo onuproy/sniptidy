@@ -15,6 +15,8 @@ final class Lifecycle {
 	private const TRANSITIONS = array(
 		'activate' => array( 'active', array( 'draft', 'inactive', 'active' ) ),
 		'pause'    => array( 'inactive', array( 'active' ) ),
+		// SnipTidy beta.2: turn a paused snippet back on with the version that was live, not the newer draft.
+		'resume'   => array( 'active', array( 'inactive' ) ),
 		'archive'  => array( 'archived', array( 'draft', 'inactive', 'active' ) ),
 		'trash'    => array( 'trash', array( 'draft', 'inactive', 'active', 'archived' ) ),
 		'restore'  => array( 'inactive', array( 'archived', 'trash' ) ),
@@ -22,6 +24,21 @@ final class Lifecycle {
 
 	private static function failure(): WP_Error {
 		return new WP_Error( 'sniptidy_storage', __( 'The status change could not be saved.', 'sniptidy' ), array( 'status' => 500 ) );
+	}
+
+	/**
+	 * SnipTidy beta.2: the revision that was live when the snippet was last turned off by a person
+	 * (auto-pauses after errors are skipped on purpose). Null when there is none.
+	 */
+	public static function paused_revision( int $id ): ?array {
+		global $wpdb;
+		$prefix = $wpdb->prefix . 'sniptidy_';
+		$revision = $wpdb->get_row( $wpdb->prepare(
+			"SELECT r.id, r.revision_no, r.language, r.source FROM %i e JOIN %i r ON r.id = e.revision_id AND r.snippet_id = e.snippet_id
+			WHERE e.snippet_id = %d AND e.event_type = 'pause' ORDER BY e.id DESC LIMIT 1",
+			$prefix . 'events', $prefix . 'revisions', $id
+		), ARRAY_A );
+		return $revision ?: null;
 	}
 
 	public static function change( int $id, int $version, string $action ): array|WP_Error {
@@ -70,7 +87,14 @@ final class Lifecycle {
 				$action = 'pause';
 				$next = self::TRANSITIONS[ $action ][0];
 			}
-			if ( 'activate' === $action ) {
+			if ( 'resume' === $action ) {
+				$previous = self::paused_revision( $id );
+				if ( ! $previous ) {
+					return new WP_Error( 'sniptidy_conflict', __( 'No earlier live version was found. Publish the draft instead.', 'sniptidy' ), array( 'status' => 409 ) );
+				}
+				$row = array_merge( $row, array( 'draft_id' => (int) $previous['id'], 'language' => $previous['language'], 'source' => $previous['source'] ) );
+			}
+			if ( 'activate' === $action || 'resume' === $action ) {
 				if ( Runtime::emergency() ) {
 					return new WP_Error( 'sniptidy_emergency', __( 'Activation is disabled in safe mode.', 'sniptidy' ), array( 'status' => 403 ) );
 				}
@@ -120,7 +144,8 @@ final class Lifecycle {
 				'initiated_by'    => $actor,
 				'previous_status' => $row['status'],
 				'next_status'     => $next,
-				'event_type'      => $action,
+				// SnipTidy beta.2: a resume is logged as an activation so recovery and restore treat it like any publish.
+				'event_type'      => 'resume' === $action ? 'activate' : $action,
 				'result_code'     => 'ok',
 				'created_gmt'     => $now,
 			);

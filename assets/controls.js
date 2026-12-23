@@ -291,7 +291,9 @@
 			}
 			if ((row || warning) && !await window.snipTidyConfirm(warning + (row ? ' This will publish draft v' + row.dataset.draft + ' of “' + title + '”.' : '') + ' Continue?')) return;
 		}
-		if (['archive','trash'].includes(operation) && !await window.snipTidyConfirm((operation==='trash'?'Move ':'Archive ') + (title?'“'+title+'”':'this snippet') + (operation==='trash'?' to Trash?':'?'))) return;
+		// SnipTidy beta.2: turning an Off snippet back on restores its last live version; the newer draft stays a draft.
+		if (operation === 'resume' && !await window.snipTidyConfirm('Turn “' + title + '” back on with live version v' + button.dataset.live + '? The newer draft stays unpublished.')) return;
+				if (['archive','trash'].includes(operation) && !await window.snipTidyConfirm((operation==='trash'?'Move ':'Archive ') + (title?'“'+title+'”':'this snippet') + (operation==='trash'?' to Trash?':'?'))) return;
 		pending = true;
 		button.disabled = true;
 		const form = app.querySelector('#sniptidy-form');
@@ -327,4 +329,12 @@
 			target?.focus({preventScroll:true});
 		}
 	});
+	// SnipTidy beta.2: a one-time message (for example an import error) should not come back on reload.
+	for (const note of document.querySelectorAll('[data-st-clear-param]')) {
+		const url = new URL(location.href);
+		if (url.searchParams.has(note.dataset.stClearParam)) {
+			url.searchParams.delete(note.dataset.stClearParam);
+			history.replaceState(null, '', url);
+		}
+	}
 })();

@@ -32,12 +32,34 @@ final class Diagnostics {
 		}
 		$issues = self::issues( $lang, $source );
 		if ( ! $issues && 'php' === $lang ) {
-			$result = Runtime::validate( $lang, $source );
-			if ( is_wp_error( $result ) ) {
-				$issues = self::issue( $result->get_error_message(), $result->get_error_data()['line'] ?? 1 );
-			}
+			$issues = self::php_policy( $source );
 		}
 		wp_send_json_success( array( 'issues' => $issues ) );
+	}
+
+	/**
+	 * SnipTidy beta.2: list every unsupported PHP line, not only the first. After each error the failing line is
+	 * blanked and the snippet is checked again (at most 20 times). It stops if blanking a line breaks the syntax.
+	 */
+	public static function php_policy( string $source ): array {
+		$issues = array();
+		$lines  = explode( "\n", $source );
+		for ( $round = 0; $round < 20; $round++ ) {
+			$result = Runtime::validate( 'php', implode( "\n", $lines ) );
+			if ( ! is_wp_error( $result ) ) {
+				break;
+			}
+			$line = (int) ( $result->get_error_data()['line'] ?? 1 );
+			$issues[] = self::issue( $result->get_error_message(), $line )[0];
+			if ( ! isset( $lines[ $line - 1 ] ) || '' === trim( $lines[ $line - 1 ] ) ) {
+				break;
+			}
+			$lines[ $line - 1 ] = '';
+			if ( self::issues( 'php', implode( "\n", $lines ) ) ) {
+				break;
+			}
+		}
+		return $issues;
 	}
 
 	private static function issue( string $message, int $line = 1, int $column = 1 ): array {

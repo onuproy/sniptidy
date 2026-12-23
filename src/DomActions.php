@@ -104,45 +104,16 @@ final class DomActions {
 		if ( ! $data ) {
 			return '';
 		}
-		$js = <<<'JS'
-(function (actions, media) {
-	const warn = (selector) => {
-		if (typeof document.createElement !== "function" || typeof window === 'undefined' || !window.parent || window.parent === window) return;
-		const note = document.createElement('p');
-		note.setAttribute('role','status');
-		note.textContent = 'No eligible sample element for ' + selector + '. Check the selector, element type and nested content.';
-		document.body.append(note);
-	};
-	const run = (batch = actions) => {
-		if (media && !window.matchMedia(media).matches) return;
-		for (const [selector, property, value] of batch) {
-			if (property === 'delay') { setTimeout(() => run([value[1]]), value[0]); continue; }
-			if (property === 'log') {
-				console.log(value);
-				continue;
-			}
-			const node = document.querySelector(selector);
-			if (!node || !node.matches('h1,h2,h3,h4,h5,h6,p,span,strong,em,small,li,div,section,article')
-				|| node.closest('#wpadminbar,form,[contenteditable]')) { warn(selector); continue; }
-			if (property === 'click') node.addEventListener('click', () => run([value]));
-			if (property === 'textContent' && node.childElementCount) { warn(selector); console.warn('SnipTidy skipped nested content', selector); }
-			if (property === 'textContent' && !node.childElementCount) node.textContent = value;
-			if (property === 'add') node.classList.add(value);
-			if (property === 'remove') node.classList.remove(value);
-			if (property === 'toggle') node.classList.toggle(value);
-			if (property === 'style.fontSize') node.style.fontSize = value;
-			if (property === 'style.fontWeight') node.style.fontWeight = value;
-			if (property === 'style.textAlign') node.style.textAlign = value;
-			if (property === 'style.color') node.style.color = value;
-			if (property === 'style.backgroundColor') node.style.backgroundColor = value;
+		// SnipTidy beta.2: the runner lives in assets/dom-runner.js (no heredoc in PHP, readable source ships with the plugin).
+		static $runner = null;
+		if ( null === $runner ) {
+			$runner = (string) file_get_contents( dirname( __DIR__ ) . '/assets/dom-runner.js' ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- Local plugin file.
+			$runner = trim( (string) preg_replace( '~^/\*.*?\*/\s*~s', '', $runner ) );
 		}
-	};
-	if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', () => run(), {once:true});
-	else run();
-})
-JS;
+		$js = $runner;
 		if ( '' === $nonce ) {
-			$js = preg_replace('/const warn = .*?const run = /s','const warn = () => {}; const run = ',$js);
+			// SnipTidy beta.2: on the live site a skipped action is reported in the browser console instead of failing silently.
+			$js = preg_replace('/const warn = .*?const run = /s','const warn = (selector) => console.warn("SnipTidy: no supported element for " + selector + ". Supported: headings, p, span, strong, em, small, li, div, section, article."); const run = ',$js);
 		}
 		$js = preg_replace('/[\\t\\r\\n]+/', ' ', $js) ?? $js;
 		if ( '' === $nonce && ( doing_action('wp_footer') || doing_action('wp_body_open') ) ) {

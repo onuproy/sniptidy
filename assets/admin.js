@@ -458,11 +458,12 @@ function startSnippetEditor() {
 		document.getElementById('st-paragraph-note').hidden = select.value !== 'after_paragraph';
 		const content = ['text', 'html', 'php'].includes(fields.language.value);
 		for (const option of select.options) {
-			option.disabled = option.value === 'head' ? !css : option.value !== 'footer' && !content && !(js && option.value === 'body');
+			// SnipTidy beta.2 (D19): keep hooks that block themes never run disabled, whatever the language.
+			option.disabled = option.dataset.stThemeOff === '1' || (option.value === 'head' ? !css : option.value !== 'footer' && !content && !(js && option.value === 'body'));
 		}
 		for (const option of select.options) {
 			if (!option.dataset.original) option.dataset.original = option.text;
-			option.text = option.dataset.original + (option.disabled ? ' · unavailable for ' + fields.language.value.toUpperCase() : '');
+			option.text = option.dataset.original + (option.disabled && option.dataset.stThemeOff !== '1' ? ' · unavailable for ' + fields.language.value.toUpperCase() : '');
 		}
 		form.querySelectorAll('[data-help-lang]').forEach(el => el.hidden = el.dataset.helpLang !== fields.language.value);
 		const supported = ['css','html','text','js','php'].includes(fields.language.value);

@@ -37,8 +37,8 @@ final class Preview {
 			return new \WP_Error( 'preview_invalid', __( 'Check the placement and output settings. No code has been published.', 'sniptidy' ) );
 		}
 		$head = '<!doctype html><html><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src \'none\'; style-src \'unsafe-inline\'; base-uri \'none\'; form-action \'none\'"><meta name="viewport" content="width=device-width,initial-scale=1">';
-		$head .= <<<'STYLE'
-<style>
+		// SnipTidy beta.2: plain string instead of a nowdoc (WordPress.org reviewers ask plugins not to use heredoc/nowdoc).
+		$head .= '<style>
 *{box-sizing:border-box}
 :where(body){margin:0;font:16px/1.5 system-ui;color:#183349;background:#fff;overflow-wrap:anywhere}
 :where(#wpadminbar,body>footer){display:flex;align-items:center;justify-content:space-between;gap:10px;padding:12px 5%;font-size:13px}
@@ -55,8 +55,7 @@ final class Preview {
 :where(body>footer){background:#25465b;color:#fff}
 
 @media(max-width:620px){article{display:block}aside{display:none}main{padding:24px 6%}}
-</style>
-STYLE;
+</style>';
 		$sample = '<div id="wpadminbar"><strong>SnipTidy</strong><span>' . esc_html__( 'Sample site', 'sniptidy' ) . '</span></div>'
 			. '<main><article class="post"><div class="hero-copy"><p class="headline">' . esc_html__( 'Design & development', 'sniptidy' ) . '</p>'
 			. '<h1 class="article-title">' . esc_html__( 'Small changes, better pages', 'sniptidy' ) . '</h1>'

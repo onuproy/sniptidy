@@ -48,8 +48,26 @@ final class Transfer {
 		<?php
 	}
 
-	private static function bad(): \WP_Error {
-		return new \WP_Error( 'sniptidy_transfer', __( 'Invalid SnipTidy draft file or placement. Check the format, size and destination page ID.', 'sniptidy' ) );
+	// SnipTidy beta.2: each failure has its own code so the Import page can say what went wrong.
+	private static function bad( string $code = 'format' ): \WP_Error {
+		return new \WP_Error( $code, __( 'Invalid SnipTidy draft file or placement. Check the format, size and destination page ID.', 'sniptidy' ) );
+	}
+
+	/** SnipTidy beta.2: plain message for each transfer error code (shown on the Import page). */
+	public static function message( string $code ): string {
+		$messages = array(
+			'file'      => __( 'Choose a SnipTidy JSON file up to 2 MiB.', 'sniptidy' ),
+			'json'      => __( 'This file is not valid JSON. Export the snippet again and import the new file.', 'sniptidy' ),
+			'format'    => __( 'This is not a SnipTidy export file. It needs format, title, language, source and placement.', 'sniptidy' ),
+			'title'     => __( 'The title in the file must be plain text up to 190 characters.', 'sniptidy' ),
+			'language'  => __( 'The language in the file is not supported.', 'sniptidy' ),
+			'labels'    => __( 'Draft saved. Folder and tags could not be imported.', 'sniptidy' ),
+			'labelfile' => __( 'The folder or tags in the file are not valid. Use plain text, up to 10 tags.', 'sniptidy' ),
+			'placement' => __( 'The placement rules in the file are not valid.', 'sniptidy' ),
+			'page'      => __( 'The page or post chosen in the file does not exist on this site. Edit the file or import it on the original site.', 'sniptidy' ),
+			'copy'      => __( 'The snippet could not be duplicated.', 'sniptidy' ),
+		);
+		return $messages[ $code ] ?? $messages['format'];
 	}
 
 	public static function encode( int $id ): string|\WP_Error {
@@ -64,32 +82,36 @@ final class Transfer {
 	}
 
 	public static function create( string $json, bool $copy = false ): array|\WP_Error {
-		if ( ! self::allowed() || strlen( $json ) > self::LIMIT ) { return self::bad(); }
+		if ( ! self::allowed() || strlen( $json ) > self::LIMIT ) { return self::bad( 'file' ); }
 		$data = json_decode( $json, true, 8 );
-		if ( ! is_array( $data ) || 5 !== count( array_diff_key($data,array('labels'=>true)) ) || 'sniptidy/1' !== ( $data['format'] ?? null )
-			|| ! is_string( $data['title'] ?? null ) || ! preg_match( '/^.{1,190}$/uD', $data['title'] )
-			|| sanitize_text_field( $data['title'] ) !== $data['title']
+		if ( ! is_array( $data ) ) { return self::bad( 'json' ); }
+		if ( 5 !== count( array_diff_key($data,array('labels'=>true)) ) || 'sniptidy/1' !== ( $data['format'] ?? null )
 			|| ! is_string( $data['source'] ?? null ) || strlen( $data['source'] ) > 262144
-			|| str_contains( $data['source'], "\0" )
-			|| ! in_array( $data['language'] ?? '', array( 'html','text','php','js','css','xml' ), true )
-			|| ! is_array( $data['placement'] ?? null ) ) {
-			return self::bad();
+			|| str_contains( $data['source'], "\0" ) || ! is_array( $data['placement'] ?? null ) ) {
+			return self::bad( 'format' );
+		}
+		if ( ! is_string( $data['title'] ?? null ) || ! preg_match( '/^.{1,190}$/uD', $data['title'] )
+			|| sanitize_text_field( $data['title'] ) !== $data['title'] ) {
+			return self::bad( 'title' );
+		}
+		if ( ! in_array( $data['language'] ?? '', array( 'html','text','php','js','css','xml' ), true ) ) {
+			return self::bad( 'language' );
 		}
 		if (array_key_exists('labels',$data)) {
 			$labels=$data['labels'];
-			if (!is_array($labels) || count($labels)!==2 || !is_string($labels['folder']??null) || !is_string($labels['tags']??null) || count(explode(',',$labels['tags']))>10) return self::bad();
+			if (!is_array($labels) || count($labels)!==2 || !is_string($labels['folder']??null) || !is_string($labels['tags']??null) || count(explode(',',$labels['tags']))>10) return self::bad( 'labelfile' );
 			foreach(array_merge(array($labels['folder']),explode(',',$labels['tags'])) as $label) {
-				if (sanitize_text_field(trim($label))!==trim($label) || !preg_match('/^.{0,60}$/uD',trim($label))) return self::bad();
+				if (sanitize_text_field(trim($label))!==trim($label) || !preg_match('/^.{0,60}$/uD',trim($label))) return self::bad( 'labelfile' );
 			}
 		}
 		$rules = Placement::parse( $data['placement'], $data['language'] );
-		if ( ! $rules || count( $rules ) !== count( $data['placement'] ) ) { return self::bad(); }
+		if ( ! $rules || count( $rules ) !== count( $data['placement'] ) ) { return self::bad( 'placement' ); }
 		foreach ( $rules as $key => $value ) {
-			if ( ( $data['placement'][ $key ] ?? null ) !== $value ) { return self::bad(); }
+			if ( ( $data['placement'][ $key ] ?? null ) !== $value ) { return self::bad( 'placement' ); }
 		}
 		if ( 'single' === $rules['target'] ) {
 			$page = get_post( $rules['page_id'] );
-			if ( ! $page || !in_array($page->post_type,array('post','page'),true) || in_array( $page->post_status, array( 'trash', 'auto-draft' ), true ) || ! current_user_can( 'read_post', $page->ID ) ) { return self::bad(); }
+			if ( ! $page || !in_array($page->post_type,array('post','page'),true) || in_array( $page->post_status, array( 'trash', 'auto-draft' ), true ) || ! current_user_can( 'read_post', $page->ID ) ) { return self::bad( 'page' ); }
 		}
 		$title = $copy ? wp_html_excerpt( __( 'Copy of', 'sniptidy' ) . ' ' . $data['title'], 190 ) : wp_html_excerpt($data['title'],179).' (imported)';
 		$saved = Storage::save( 0, 0, $title, $data['language'], $data['source'], $rules );
@@ -104,7 +126,7 @@ final class Transfer {
 		$id = absint( $_POST['snippet'] ?? 0 );
 		check_admin_referer( 'sniptidy_transfer_' . $id, '_st_transfer_' . $id );
 		$op = isset( $_POST['operation'] ) ? sanitize_key( wp_unslash( $_POST['operation'] ) ) : '';
-		$result = self::bad();
+		$result = self::bad( $id ? 'copy' : 'file' );
 		if ( ! $id && 'import' === $op ) {
 			// Only the temporary path is read; the file contents are validated by create().
 			$file = $_FILES['draft'] ?? array(); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized
@@ -124,7 +146,9 @@ final class Transfer {
 			if ( is_string( $json ) ) { $result = self::create( $json, true ); }
 		}
 		if ( is_wp_error( $result ) ) {
-			wp_safe_redirect(admin_url('admin.php?page=sniptidy&st_transfer_error='.('labels'===$result->get_error_code()?'labels':'invalid')),303);
+			// SnipTidy beta.2: import errors go back to the Import page with a specific code; duplicate errors to the list.
+			$code = sanitize_key( $result->get_error_code() );
+			wp_safe_redirect( admin_url( 'admin.php?page=' . ( $id || 'labels' === $code ? 'sniptidy' : 'sniptidy-import' ) . '&st_transfer_error=' . $code ), 303 );
 			exit;
 		}
 		wp_safe_redirect( admin_url( 'admin.php?page=sniptidy&id=' . $result['id'] ), 303 );

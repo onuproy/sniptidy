@@ -130,7 +130,8 @@ final class Runtime {
 			/* translators: Duplicate attribute name. */
 			__( 'Duplicate attribute: %s.', 'sniptidy' ), $key ) ); }
 					// SnipTidy beta.1 (SEC-05): framework directive attributes can turn plain markup into script gadgets.
-					if ( preg_match( '/^data-(?:wp-|bind|on|ng-|v-|x-|hx-|alpine|turbo|bs-content|bs-template)/', $key ) ) {
+					// SnipTidy beta.2: also block Bootstrap, Stimulus and other library attributes that can turn markup into script.
+					if ( preg_match( '/^data-(?:wp-|bind|on|ng-|v-|x-|hx-|alpine|turbo|bs-|toggle|template|html|controller|action|trigger)/', $key ) ) {
 						return $fail( sprintf(
 			/* translators: Attribute name. */
 			__( 'Attribute %s is reserved for scripts and is not allowed.', 'sniptidy' ), $key ) );
@@ -201,6 +202,24 @@ final class Runtime {
 			$line += substr_count( substr( $plain, 0, $bad[0][1] ), "\n" );
 			$reason = '/*' === $bad[0][0] ? 'Unclosed CSS comment.' : $bad[0][0] . ' is not allowed.';
 			return false;
+		}
+		// SnipTidy beta.2 (SEC-02 follow-up): the beta.1 check only looked inside one rule, so the leak could be split
+		// across rules (input[value^="a"]{animation-name:x} + @keyframes x{...url()...}, or @container style()).
+		// Now any attribute-value selector anywhere plus url() anywhere in the same stylesheet is refused.
+		if ( 0 === $depth && null !== $plain && preg_match( '~url\s*\(~i', $plain ) && preg_match( '~\[[^\]]*=~', $plain, $attr, PREG_OFFSET_CAPTURE ) ) {
+			$line += substr_count( substr( $plain, 0, $attr[0][1] ), "\n" );
+			$reason = __( 'Attribute value selectors cannot be used in a stylesheet that loads url(). Use a class selector instead.', 'sniptidy' );
+			return false;
+		}
+		// SnipTidy beta.2: unicode-range with a font from another host can reveal typed characters. Allow it only for fonts on this site.
+		if ( 0 === $depth && null !== $plain && preg_match( '~unicode-range~i', $plain ) && preg_match_all( '~url\s*\(\s*["\x27]?https://([a-z0-9.-]+)/~i', $plain, $hosts ) ) {
+			$own = strtolower( (string) wp_parse_url( home_url(), PHP_URL_HOST ) );
+			foreach ( $hosts[1] as $host ) {
+				if ( strtolower( $host ) !== $own ) {
+					$reason = __( 'unicode-range is only allowed with fonts hosted on this site.', 'sniptidy' );
+					return false;
+				}
+			}
 		}
 		if ( $depth > 6 || preg_match( '~[<\\\\\x00]|/\*(?:(?!\*/).)*$~s', $source ) ) {
 			if (preg_match('~[<\\\\\x00]~',$source,$hit,PREG_OFFSET_CAPTURE)) {

@@ -218,8 +218,9 @@ final class Admin {
 		
 		if ( 'php' === $item['language'] && '' !== trim( $item['source'] ) ) {
 			$issues = Diagnostics::issues( 'php', $item['source'] );
-			// SnipTidy beta.1 (L-12): a saved PHP draft with an error uses error styling.
-			echo '<div class="st-php-check' . ( $issues ? ' st-php-error' : '' ) . '" role="status">';
+			$eligibility = $issues ? true : Runtime::validate( 'php', $item['source'] );
+			// SnipTidy beta.1 (L-12) + beta.2: syntax errors and blocked functions both use error styling.
+			echo '<div class="st-php-check' . ( $issues || is_wp_error( $eligibility ) ? ' st-php-error' : '' ) . '" role="status">';
 			if ( $issues ) {
 				printf( 
 			/* translators: 1: Source line number. 2: Validation message. */
@@ -231,7 +232,6 @@ final class Admin {
 			esc_html__( 'Restore Checked PHP v%d as Draft', 'sniptidy' ) . '</button>', (int) $previous['id'], (int) $previous['revision_no'] );
 				}
 			} else {
-				$eligibility = Runtime::validate( 'php', $item['source'] );
 				// SnipTidy beta.1 (L-11): no "test before publishing" hint once the draft is the live version.
 				$is_live = $live && $draft === $live;
 				echo is_wp_error( $eligibility ) ? esc_html( $eligibility->get_error_message() ) : ( $is_live ? esc_html__( 'PHP output checks passed.', 'sniptidy' ) : esc_html__( 'PHP output checks passed. Test before publishing.', 'sniptidy' ) );
@@ -348,7 +348,11 @@ final class Admin {
 		</header>
 		<?php
 
-		if (isset($_GET['st_transfer_error'])) echo '<p role="alert" class="st-info">'.esc_html('labels'===$_GET['st_transfer_error']?'Draft saved. Labels could not be imported.':'Transfer failed. Check the title, JSON format, file size and destination page ID.').'</p>';
+		// SnipTidy beta.2: specific import/duplicate errors in error style (labels-only is a warning because the draft was saved).
+		if ( isset( $_GET['st_transfer_error'] ) ) {
+			$transfer_code = sanitize_key( wp_unslash( $_GET['st_transfer_error'] ) );
+			echo '<div role="alert" class="notice ' . ( 'labels' === $transfer_code ? 'notice-warning' : 'notice-error' ) . ' inline st-transfer-error" data-st-clear-param="st_transfer_error"><p>' . esc_html( Transfer::message( $transfer_code ) ) . '</p></div>';
+		}
 		if ( ! $editing ) {
 			$section = sanitize_key($_GET['page'] ?? 'sniptidy');
 			$links = array('sniptidy'=>__('All Snippets','sniptidy')) + self::sections();

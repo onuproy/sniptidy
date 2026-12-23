@@ -147,7 +147,7 @@ final class Placement {
 					// SnipTidy beta.1: block themes never call get_footer/get_sidebar. Disable those choices unless a saved draft already uses one.
 					$skip = wp_is_block_theme() && in_array( $value, array( 'get_footer', 'get_sidebar' ), true ) && $rules[ $name ] !== $value;
 					?>
-					<option value="<?php echo esc_attr( $value ); ?>" <?php selected( $rules[ $name ], $value ); ?><?php disabled( $skip ); ?>><?php echo esc_html( $skip ? $text . ' · ' . __( 'not used by block themes', 'sniptidy' ) : $text ); ?></option>
+					<option value="<?php echo esc_attr( $value ); ?>" <?php selected( $rules[ $name ], $value ); ?><?php disabled( $skip ); ?><?php echo $skip ? ' data-st-theme-off="1"' : ''; ?>><?php echo esc_html( $skip ? $text . ' · ' . __( 'not used by block themes', 'sniptidy' ) : $text ); ?></option>
 				<?php endforeach; ?>
 				</select></label>
 			<?php endforeach; ?>

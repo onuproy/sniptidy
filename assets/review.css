@@ -1,0 +1,139 @@
+dialog.st-review {
+	box-sizing: border-box;
+	width: min(1100px, 95vw);
+	max-height: 90vh;
+	padding: 0;
+	background: #fff;
+	color: #183349;
+	border: 0;
+	border-radius: 14px;
+	box-shadow: 0 18px 70px #0a1c3640;
+}
+.st-review::backdrop { background: #081d32a8; }
+.st-review header {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 12px;
+	padding: 16px 22px;
+	background: #f4f8fb;
+	border-bottom: 1px solid #d8e3eb;
+}
+.st-review header h2 { margin: 0; color: #102d43; font-size: 19px; line-height: 1.3; }
+.st-app #st-compare.button,
+dialog.st-review > header > button.button {
+	display:inline-flex;
+	align-items:center;
+	justify-content:center;
+	box-sizing:border-box;
+	height:34px;
+	min-height:34px;
+	padding:0 13px;
+	line-height:1.2;
+	font-size:13px;
+	font-weight:500;
+	border:1px solid #bdcedf;
+	border-radius:7px;
+	background:#fff;
+	color:#183349;
+	box-shadow:none;
+	text-shadow:none;
+	transform:none;
+}
+.st-app #st-compare.button:is(:hover,:active),
+dialog.st-review > header > button.button:is(:hover,:active) {
+	border-color:#559b91;
+	background:#edf8f6;
+	color:#06574e;
+	box-shadow:none;
+}
+.st-app #st-compare.button:focus,
+dialog.st-review > header > button.button:focus { outline:none; box-shadow:none; }
+.st-app #st-compare.button:focus-visible,
+dialog.st-review > header > button.button:focus-visible { outline:2px solid #087263; outline-offset:2px; }
+
+.st-review-body { padding: 20px; max-height: calc(90vh - 130px); overflow: auto; }
+.st-review-body p { font-size: 14px; margin: 0 0 14px; }
+.st-review-body p:not(:first-child) { margin-top: 18px; }
+.st-review table { width: 100%; border-collapse: collapse; table-layout: fixed; }
+.st-review th, .st-review td { padding: 10px; text-align: start; border-bottom: 1px solid #e1e8eb; overflow-wrap: anywhere; }
+.st-review thead { background: #122b42; color: #fff; }
+.st-review .st-modified td:last-child { background: #fff1ce; font-weight: 600; }
+.st-review pre { margin: 0; font: 14px/1.65 Consolas, monospace; text-align: left; white-space: pre-wrap; overflow-wrap: anywhere; }
+.st-review pre span { display: block; padding: 4px 10px; }
+.st-review .st-added { color: #075344; background: #dcf7ef; }
+.st-review .st-removed { color: #842139; background: #ffe4e8; }
+.st-review select { margin-inline-start: 12px; }
+.st-frame-wrap { background: #e7eef4; margin-top: 14px; overflow: auto; border: 1px solid #c9d7e2; border-radius: 8px; }
+.st-review iframe { border: 0; margin: auto; display: block; height: 52vh; background: white; max-width: none; }
+@media (max-width: 600px) {
+	.st-review header, .st-review-body { padding: 12px; }
+	.st-review th, .st-review td { padding: 8px 4px; }
+	.st-review select { margin: 6px 0 0; width: 100%; display: block; }
+}
+
+
+dialog.st-review label select { padding-inline-end:40px; min-width:min(190px,100%); }
+.st-review .st-preview-tools,.st-device-modes { display:flex; align-items:center; flex-wrap:wrap; gap:6px; }
+.st-preview-tools { justify-content:space-between; }
+.st-device-modes { background:#eaf0f6; padding:4px; border-radius:9px; }
+.st-device-modes button { background:none; color:#284459; border:0; cursor:pointer; border-radius:6px; padding:8px 12px; font:600 13px system-ui; }
+.st-device-modes button[aria-pressed=true] { background:#075e54; color:white; }
+.st-device-modes button:focus-visible { outline:2px solid #087263; outline-offset:2px; }
+.st-preview-size { font:12px monospace; color:#465e70; }
+.st-preview-caption { color:#486078; }
+.st-preview-hint { background:#fff5d9; color:#774300; padding:10px; border-radius:8px; }
+.st-review .st-frame-wrap { position:relative; height:clamp(240px,52vh,660px); overflow:hidden; background:#e4edf2; border-radius:10px; }
+.st-review .st-frame-wrap iframe { position:absolute; top:0; transform-origin:top left; }
+@media(max-width:560px) { .st-device-modes button { padding:8px 6px; font-size:12px; } .st-device-modes { gap:2px; } }
+dialog.st-review > header > button.button {
+	gap:6px; color:#a32939; background:#fff7f7; border-color:#edbfc5;
+}
+dialog.st-review > header > button.button span { font:20px/1 system-ui; }
+dialog.st-review > header > button.button:is(:hover,:active) {
+	color:#891d2e; background:#ffe9ec; border-color:#d9919b;
+}
+dialog.st-review .st-preview-tools button.button.st-view-toggle:not([hidden]) {
+	display:inline-flex; align-items:center; justify-content:center; box-sizing:border-box;
+	height:34px; min-width:118px; padding:0 13px; border-radius:7px;
+	background:#e7f6f2; color:#075e54; border:1px solid #99cfc4;
+	font:600 13px/1.25 system-ui; box-shadow:none;
+}
+dialog.st-review .st-preview-tools button.button.st-view-toggle:not([hidden]):hover {
+	background:#075e54; border-color:#075e54; color:white;
+}
+dialog.st-review button.st-view-toggle:focus-visible { outline:2px solid #087263; outline-offset:2px; }
+
+dialog.st-review .st-version-picker {
+    margin: 0 0 12px;
+    gap: 10px;
+    flex-wrap: nowrap;
+}
+dialog.st-review .st-version-picker select {
+    margin: 0;
+    box-sizing: border-box;
+    min-width: 0;
+    width: min(132px, 47%);
+    height: 34px;
+    min-height: 34px;
+    line-height: 32px;
+    padding-block: 0;
+    padding-inline: 12px 34px;
+    border: 1px solid #c7d6e5;
+    border-radius: 7px;
+    background-color: #f8fafc;
+    color: #17334b;
+    font: 500 13px/1.4 system-ui, sans-serif;
+    box-shadow: none;
+}
+dialog.st-review .st-version-picker select:is(:hover,:focus) {
+    border-color: #087568;
+    background-color: #effaf7;
+    outline: none;
+    box-shadow: none;
+}
+dialog.st-review .st-version-picker select:focus-visible {
+    outline: 2px solid #087568;
+    outline-offset: 2px;
+}
+dialog.st-review .st-preview-caption,dialog.st-review .st-preview-hint{padding:10px 14px;border-radius:8px;color:#16445b;background:#eaf5fa}dialog.st-review .st-preview-hint{color:#704710;background:#fff2cf}

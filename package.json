@@ -1,0 +1,12 @@
+{
+  "name": "sniptidy",
+  "private": true,
+  "description": "Build script for SnipTidy admin assets. Sources are in assets/*.js and assets/*.css.",
+  "license": "GPL-2.0-or-later",
+  "scripts": {
+    "build": "node build.js"
+  },
+  "devDependencies": {
+    "esbuild": "0.25.12"
+  }
+}

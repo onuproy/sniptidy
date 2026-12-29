@@ -9,8 +9,9 @@ defined( 'ABSPATH' ) || exit;
 
 final class Placement {
 	public static function parse( array $input, string $language ): ?array {
-		if ( 'xml' === $language ) {
-			// Keep compatible targeting metadata for a future language switch.
+		if ( ! in_array( $language, Runtime::LANGUAGES, true ) ) {
+			// SnipTidy Lite: a row saved by an older build in a removed type (PHP, JavaScript, XML) keeps its
+			// placement only so the editor can open it. Runtime never outputs it and it cannot be published.
 			$mode = 'head' === ( $input['position'] ?? '' ) ? 'css' : 'text';
 			return self::parse( $input, $mode ) ?? self::parse( array(), 'text' );
 		}
@@ -29,7 +30,7 @@ final class Placement {
 		}
 		$conditions = Conditions::parse( $input );
 		$paragraph = 'after_paragraph' === $position ? filter_var( $input['paragraph'] ?? 1, FILTER_VALIDATE_INT, array( 'options' => array( 'min_range' => 1, 'max_range' => 999 ) ) ) : 1;
-		if ( ! $conditions || ! $paragraph || ( ! in_array( $language, array( 'html', 'text', 'css', 'php' ), true ) && ! in_array( $position, array( 'body', 'footer' ), true ) ) ) {
+		if ( ! $conditions || ! $paragraph ) {
 			return null;
 		}
 		return $conditions + compact( 'position', 'device', 'target', 'paragraph' ) + array( 'page_id' => 'single' === $target ? (int) $page : 0 );

@@ -105,9 +105,6 @@ final class Lifecycle {
 				if ( 'css' === $row['language'] && ! current_user_can( 'edit_css' ) && ! current_user_can( 'unfiltered_html' ) ) {
 					return new WP_Error( 'sniptidy_css_permission', __( 'Publishing CSS requires the edit_css capability.', 'sniptidy' ), array( 'status' => 403 ) );
 				}
-				if ( 'js' === $row['language'] && ! current_user_can( 'unfiltered_html' ) ) {
-					return new WP_Error( 'sniptidy_js_permission', __( 'Publishing JavaScript requires unfiltered_html.', 'sniptidy' ), array( 'status' => 403 ) );
-				}
 				$valid = Runtime::validate( $row['language'], $row['source'] );
 				if ( true !== $valid ) {
 					return is_wp_error( $valid ) ? $valid : self::failure();

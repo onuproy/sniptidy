@@ -13,10 +13,7 @@ defined( 'ABSPATH' ) || exit;
 final class Admin {
 	private const TYPES = array(
 		'css'  => 'text/css',
-		'php'  => 'application/x-httpd-php',
-		'js'   => 'application/javascript',
 		'html' => 'text/html',
-		'xml'  => 'application/xml',
 		'text' => 'text/plain',
 	);
 
@@ -119,7 +116,7 @@ final class Admin {
 				}
 				$parsers = array();
 				$scripts = wp_scripts();
-				foreach ( array( 'html'=>'htmlhint', 'js'=>'esprima' ) as $lang=>$parser ) {
+				foreach ( array( 'html'=>'htmlhint' ) as $lang=>$parser ) {
 					$url = $scripts->registered[$parser]->src ?? '';
 					if ( $url ) { $parsers[$lang] = str_starts_with($url,'/') ? $scripts->base_url . $url : $url; }
 				}
@@ -137,10 +134,9 @@ final class Admin {
 						'saved'   => __( 'Draft saved. No code was run.', 'sniptidy' ),
 						'unavailable' => __( 'Syntax check unavailable', 'sniptidy' ),
 						'clear' => __( 'No issues reported', 'sniptidy' ),
-						'phpMismatch' => __( 'PHP tags found in HTML. Select PHP for limited text output or remove the PHP tags.', 'sniptidy' ),
+						'phpMismatch' => __( 'PHP tags found in HTML. Remove the PHP tags.', 'sniptidy' ),
 						'testPHP' => __( 'Private Preview', 'sniptidy' ),
 						'previewLabel' => __( 'Preview', 'sniptidy' ),
-						'phpChecked' => __( 'Static checks passed. Use Private Preview to check output before publishing.', 'sniptidy' ),
 						'missingValue' => __( 'Add a CSS value after the colon and close the rule with }.', 'sniptidy' ),
 						'checking' => __( 'Checking…', 'sniptidy' ),
 						'pending' => __( 'Saving draft…', 'sniptidy' ),
@@ -185,7 +181,7 @@ final class Admin {
 
 	private static function actions( array $item ): void {
 		echo '<strong data-status="' . esc_attr( $item['status'] ) . '">' . esc_html__( 'Live Output', 'sniptidy' ) . '</strong> ';
-		if ( 'xml' !== $item['language'] && !empty($item['placement']) ) {
+		if ( !empty($item['placement']) ) {
 			foreach ( Placement::warnings($item['placement']) as $warning ) {
 				echo '<p class="st-rule-warning st-unpublished" role="status">' . esc_html($warning) . '</p>';
 			}
@@ -216,28 +212,7 @@ final class Admin {
 		</div>
 		<?php
 		
-		if ( 'php' === $item['language'] && '' !== trim( $item['source'] ) ) {
-			$issues = Diagnostics::issues( 'php', $item['source'] );
-			$eligibility = $issues ? true : Runtime::validate( 'php', $item['source'] );
-			// SnipTidy beta.1 (L-12) + beta.2: syntax errors and blocked functions both use error styling.
-			echo '<div class="st-php-check' . ( $issues || is_wp_error( $eligibility ) ? ' st-php-error' : '' ) . '" role="status">';
-			if ( $issues ) {
-				printf( 
-			/* translators: 1: Source line number. 2: Validation message. */
-			esc_html__( 'Saved PHP draft · Line %1$d — %2$s', 'sniptidy' ), (int) $issues[0]['line'], esc_html( $issues[0]['message'] ) );
-				$previous = Storage::php_checkpoint( (int) $item['id'], $draft );
-				if ( $previous ) {
-					printf( '<button type="button" class="button" data-recover-revision="%d">' . 
-			/* translators: Revision number to restore. */
-			esc_html__( 'Restore Checked PHP v%d as Draft', 'sniptidy' ) . '</button>', (int) $previous['id'], (int) $previous['revision_no'] );
-				}
-			} else {
-				// SnipTidy beta.1 (L-11): no "test before publishing" hint once the draft is the live version.
-				$is_live = $live && $draft === $live;
-				echo is_wp_error( $eligibility ) ? esc_html( $eligibility->get_error_message() ) : ( $is_live ? esc_html__( 'PHP output checks passed.', 'sniptidy' ) : esc_html__( 'PHP output checks passed. Test before publishing.', 'sniptidy' ) );
-			}
-			echo '</div>';
-		}
+
 		Controls::buttons( $item['id'], $item['lock_version'], $item['status'], $item['language'], ! $live || $item['source'] !== $item['live']['source'] || $item['language'] !== $item['live']['language'] || $item['placement'] != $item['live']['placement'], '' === trim( $item['source'] ), true );
 	}
 
@@ -256,11 +231,11 @@ final class Admin {
 		if ( ! is_string( $lang ) || ! isset( self::TYPES[$lang] ) ) { $bad( 'language', 'Choose a supported language.' ); }
 		if ( ! is_string( $source ) || ! preg_match( '//u', $source ) ) { $bad( 'source', 'Use UTF-8 text for Source.' ); }
 		if ( strlen( $source ) > 262144 ) { $bad( 'source', 'Source exceeds 256 KiB.' ); }
-		if ( 'xml' !== $lang && 'single' === ( $post['target'] ?? '' ) && Placement::parse( $post, $lang ) ) {
+		if ( 'single' === ( $post['target'] ?? '' ) && Placement::parse( $post, $lang ) ) {
 			$page = get_post( (int) $post['page_id'] );
 			if ( ! $page || !in_array($page->post_type,array('post','page'),true) || in_array( $page->post_status, array('trash','auto-draft'), true ) || ! current_user_can( 'read_post', $page->ID ) ) { $bad( 'page_id', 'Choose an existing page or post.' ); }
 		}
-		if ( 'xml' !== $lang && !empty($post['exclude_ids']) && ($rules = Placement::parse($post,$lang)) ) {
+		if ( !empty($post['exclude_ids']) && ($rules = Placement::parse($post,$lang)) ) {
 			foreach ( Placement::warnings($rules) as $warning ) {
 				if ( str_starts_with($warning, 'Unknown or inaccessible excluded IDs:') ) { $bad('exclude_ids', $warning); }
 			}
@@ -386,8 +361,11 @@ final class Admin {
 				<label><?php esc_html_e( 'Title', 'sniptidy' ); ?><input required maxlength="190" placeholder="<?php esc_attr_e( 'Name This Snippet', 'sniptidy' ); ?>" name="title" value="<?php echo esc_attr( $item['title'] ?? '' ); ?>"></label>
 				<label><?php esc_html_e( 'Language', 'sniptidy' ); ?><select name="language" data-language="<?php echo esc_attr( $item['language'] ?? 'css' ); ?>">
 				<?php foreach ( self::TYPES as $key => $mime ) : ?>
-					<option value="<?php echo esc_attr( $key ); ?>" <?php selected( $item['language'] ?? 'css', $key ); ?>><?php echo esc_html( array('php'=>'PHP','js'=>'JavaScript','text'=>'Plain text')[$key] ?? strtoupper( $key ) ); ?></option>
+					<option value="<?php echo esc_attr( $key ); ?>" <?php selected( $item['language'] ?? 'css', $key ); ?>><?php echo esc_html( array('text'=>'Plain text')[$key] ?? strtoupper( $key ) ); ?></option>
 				<?php endforeach; ?>
+				<?php if ( isset( $item['language'] ) && ! isset( self::TYPES[ $item['language'] ] ) ) : // SnipTidy Lite: show a snippet saved in a removed type, but it cannot be saved or published. ?>
+					<option value="" selected disabled><?php echo esc_html( strtoupper( $item['language'] ) . ' (' . __( 'no longer supported', 'sniptidy' ) . ')' ); ?></option>
+				<?php endif; ?>
 				</select></label>
 			</div>
 			<div class="st-actions"><button type="button" class="button" id="st-preview" title="Preview without publishing"><span class="dashicons dashicons-visibility" aria-hidden="true"></span><span id="st-preview-label"><?php esc_html_e( 'Preview', 'sniptidy' ); ?></span></button>
@@ -404,19 +382,7 @@ final class Admin {
 <?php echo esc_textarea( $item['source'] ?? '' ); ?></textarea>
 			<div id="st-diagnostics" aria-live="polite"></div>
 			<details class="st-info"><summary><?php esc_html_e( 'What is allowed', 'sniptidy' ); ?></summary>
-			<p data-help-lang="php" hidden>PHP · Limited Text Output · echo, print, local string variables only (no numeric, boolean, null or array literals), concatenation, trim, strtoupper, strtolower, ucfirst, lcfirst, ucwords, ltrim, rtrim, strlen, get_bloginfo("name"), home_url(). Opening PHP tag optional. Choose a supported theme hook under Insert At. No arbitrary execution.<br><code>echo "Hello";</code></p>
-			<p data-help-lang="js" hidden>Use up to 20 DOM actions, one per line. Single and double quotes, const selector bindings and trailing // comments are supported. No let or var.<br>
-				<?php esc_html_e( 'Use querySelector for one class or ID, or getElementById for an ID without #. Change textContent on plain text elements, add, remove or toggle a class, or log a message.', 'sniptidy' ); ?><br>
-				<?php esc_html_e( 'Style options include color and backgroundColor (#RRGGBB), fontSize (1–200px), fontWeight (100–900 in steps of 100) and textAlign (left, right, center, start or end).', 'sniptidy' ); ?><br>
-				<code>document.querySelector(".intro").textContent = "Hello";</code><br>
-				<code>document.querySelector(".intro").style.fontSize = "18px";</code><br>
-				<code>document.getElementById("hero").classList.add("highlight");</code><br>
-				<code>console.log("Ready");</code><br>
-				<code>const intro = document.querySelector(".intro");<br>intro.addEventListener("click", () =&gt; intro.classList.toggle("highlight"));<br>setTimeout(() =&gt; intro.style.color = "#075e54", 500);</code><br>
-				Theme hooks require theme support. DOM actions make no network requests and cannot load jQuery or other scripts. HTML and CSS snippets can still load images, fonts and embeds from the HTTPS addresses you enter.
-			</p>
 			<p data-help-lang="text" hidden>Literal text · <code>Hello world</code></p>
-			<p data-help-lang="xml" hidden>Draft only · <code>&lt;note&gt;Hello&lt;/note&gt;</code></p>
 			<p data-help-lang="html" hidden>Tags · <?php echo esc_html( implode( ', ', array_keys( Runtime::allowed_html() ) ) ); ?><br>Attributes · src, srcset, alt, width, height, target, rel, tabindex, hidden, loading, role, id, class, title, lang, dir, data-*, aria-*, safe style, a[href], time[datetime]. WordPress may filter inline styles. Image sources may be local paths or HTTPS URLs. Comments allowed. Forms, input fields, submit buttons, autoplay and custom iframe permissions are not supported.<br><code>&lt;div id="intro" style="color:red"&gt;Hello&lt;/div&gt;</code></p>
 			<p data-help-lang="css" data-css-extra="<?php echo esc_attr( Runtime::EXTRA ); ?>" hidden>CSS · @supports, @keyframes, @font-face, @container, @layer, @media, comments, variables, var(), clamp(), calc(). Use url() with HTTPS raster images or /wp-content/ paths, and HTTPS fonts in @font-face. Background shorthand accepts a single image followed by limited positioning and repeat options. No imports or escapes.<br>color background background-color border-color font-family font-size font-weight font-style text-align text-decoration line-height border-radius padding margin <?php foreach(explode(' ',Runtime::EXTRA) as $property) echo '<span style="white-space:nowrap">'.esc_html($property).'</span> '; ?><br><code>.card { display:flex; gap:12px; }</code></p>
 			</details>
@@ -475,7 +441,7 @@ final class Admin {
 			<aside>
 				<div class="st-card" id="st-lifecycle"><?php if ( $id ) { self::actions( $item ); } else { echo '<strong data-status="draft">' . esc_html__( 'Live Output', 'sniptidy' ) . '</strong>'; Controls::disabled_switch( 0, __( 'Save a draft first. Saving does not publish it.', 'sniptidy' ) ); } ?></div>
 				<p id="st-mixed-media" role="status" class="st-unpublished" hidden>HTTP media may be blocked on HTTPS pages. Use HTTPS.</p>
-				<div class="st-info" id="st-offline-help" hidden><?php esc_html_e( 'Draft only. Live output, preview and placement are unavailable for XML. Earlier published revisions stay unchanged.', 'sniptidy' ); ?></div>
+				<div class="st-info" id="st-offline-help" hidden><?php esc_html_e( 'This type is no longer supported and is not shown on your site. Copy the content to a CSS, HTML or plain text item, or move it to Trash.', 'sniptidy' ); ?></div>
 				<?php Placement::fields( $item ); ?>
 				<div class="st-info" id="st-publication-help"><?php esc_html_e( 'Save keeps the live revision unchanged. Publish a saved revision separately.', 'sniptidy' ); ?></div>
 				<section class="st-card"><h2><?php esc_html_e( 'Recent Snippets', 'sniptidy' ); ?></h2><ul id="sniptidy-recent">

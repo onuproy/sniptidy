@@ -83,11 +83,8 @@ function startSnippetEditor() {
 		area.addEventListener('input', remember);
 	}
 	const words = {
-		php: 'echo print',
 		css: 'color background background-color border-color border-radius font-family font-size font-weight font-style padding margin line-height text-align text-decoration',
-		js: 'document querySelector getElementById textContent style color backgroundColor fontWeight fontSize textAlign classList add remove toggle console log',
-		html: 'h1 h2 h3 h4 h5 h6 p br strong em b i span code small',
-		xml: 'xml version encoding xmlns root item title link description language channel'
+		html: 'h1 h2 h3 h4 h5 h6 p br strong em b i span code small'
 	};
 	const colors = 'red green blue navy black white gray grey teal orange purple yellow pink coral tomato rebeccapurple currentColor #000000 #ffffff #075e54'.split(' ');
 	const pixels = (max, common) => [...new Set([...common, ...Array.from({length:max}, (_, i) => i + 1)])].map(n => n + 'px');
@@ -242,7 +239,8 @@ function startSnippetEditor() {
 			document.head.append(script);
 		}
 		if (language === 'html' && code.includes('<?')) return [{ line: code.split('<?')[0].split('\n').length, column: 1, message: snipTidy.phpMismatch }];
-		if (language === 'php' || language === 'xml' || language === 'css' || language === 'js' || language === 'html') {
+		// SnipTidy Lite: only CSS and HTML have server checks.
+		if (language === 'css' || language === 'html') {
 			const body = new URLSearchParams({ action: 'sniptidy_check', nonce: fields.nonce.value, language, source: code });
 			const response = await fetch(ajaxurl, { method: 'POST', body, signal });
 			const result = await response.json();
@@ -251,20 +249,7 @@ function startSnippetEditor() {
 				const hints = window.HTMLHint.verify(code, { 'tag-pair': true });
 				if (hints.length) return hints.map(m => ({line:m.line, column:m.col, message:m.message}));
 			}
-			if (language !== 'js' || (!window.esprima?.parseScript && !window.JSHINT)) return result.data.issues;
-			if (result.data.issues.length) return result.data.issues;
-		}
-		if (language === 'js' && window.esprima?.parseScript) {
-			try {
-				window.esprima.parseScript(code);
-				return [];
-			} catch (error) {
-				return [{ line: error.lineNumber, column: error.column, message: error.description || error.message }];
-			}
-		}
-		if (language === 'js' && window.JSHINT) {
-			window.JSHINT(code, { esversion: 11, browser: true, asi: true });
-			return window.JSHINT.errors.filter(Boolean).map(m => ({ line: m.line, column: m.character, message: m.reason }));
+			return result.data.issues;
 		}
 		if (language === 'html' && window.HTMLHint) {
 			return window.HTMLHint.verify(code, { 'tag-pair': true, 'attr-no-duplication': true }).map(m => ({ line: m.line, column: m.col, message: m.message }));
@@ -325,7 +310,7 @@ function startSnippetEditor() {
 				)).values());
 				if (current !== generation) return;
 				publicationState(issues.length > 0);
-				diagnostics.textContent = issues.length ? '' : (language === 'php' ? snipTidy.phpChecked + (code.trimStart().startsWith('<?') ? '' : ' No opening tag needed.') : snipTidy.clear);
+				diagnostics.textContent = issues.length ? '' : snipTidy.clear;
 				const lines = code.split('\n');
 				for (const issue of issues.slice(0, 200)) {
 					const line = Math.max(0, Math.min(lines.length - 1, (Number(issue.line) || 1) - 1));
@@ -374,7 +359,6 @@ function startSnippetEditor() {
 	const snapshot = () => JSON.stringify([source(), ...['id','language','title','target','device','position','page_id',...Object.keys(extraRules)].map(key=>
 		(key === 'page_id' && fields.target.value !== 'single') || (key === 'paragraph' && fields.position.value !== 'after_paragraph') ? '' : fields[key].value)]);
 	const changed = () => {
-		document.querySelector('.st-php-check')?.remove();
 		if (!busy && baseline && snapshot() === baseline) {
 			dirty = false;
 			const panel = document.getElementById('st-lifecycle');
@@ -436,10 +420,9 @@ function startSnippetEditor() {
 		const switching = !values && select.dataset.lang && select.dataset.lang !== fields.language.value;
 		if (switching) rememberedPositions.set(select.dataset.lang,{position:select.value,paragraph:fields.paragraph.value});
 		select.dataset.lang = fields.language.value;
-		if (switching && fields.language.value === 'xml') messages.textContent = 'XML is draft-only. Placement and conditions retained.';
-		if (switching && fields.language.value !== 'xml') {
+		if (switching) {
 			const old = select.selectedOptions[0];
-			const compatible = css ? ['head','footer'] : fields.language.value === 'js' ? ['body','footer'] : Array.from(select.options,o=>o.value).filter(v=>v!=='head');
+			const compatible = css ? ['head','footer'] : Array.from(select.options,o=>o.value).filter(v=>v!=='head');
 			const previous = rememberedPositions.get(fields.language.value);
 			if (previous && compatible.includes(previous.position)) {
 				const before = old?.dataset.original || old?.text;
@@ -453,20 +436,19 @@ function startSnippetEditor() {
 				messages.textContent = 'Insert At changed from ' + from + ' to ' + (css?'Site Head (<head>)':'Footer') + ' because ' + fields.language.value.toUpperCase() + ' cannot be placed there. Other rules kept.';
 			} else messages.textContent = 'Language changed. Placement and conditions kept.';
 		}
-		const js = fields.language.value === 'js';
 		document.getElementById('st-preview-label').textContent = snipTidy.previewLabel;
 		document.getElementById('st-paragraph-note').hidden = select.value !== 'after_paragraph';
-		const content = ['text', 'html', 'php'].includes(fields.language.value);
+		const content = ['text', 'html'].includes(fields.language.value);
 		for (const option of select.options) {
 			// SnipTidy beta.2 (D19): keep hooks that block themes never run disabled, whatever the language.
-			option.disabled = option.dataset.stThemeOff === '1' || (option.value === 'head' ? !css : option.value !== 'footer' && !content && !(js && option.value === 'body'));
+			option.disabled = option.dataset.stThemeOff === '1' || (option.value === 'head' ? !css : option.value !== 'footer' && !content);
 		}
 		for (const option of select.options) {
 			if (!option.dataset.original) option.dataset.original = option.text;
 			option.text = option.dataset.original + (option.disabled && option.dataset.stThemeOff !== '1' ? ' · unavailable for ' + fields.language.value.toUpperCase() : '');
 		}
 		form.querySelectorAll('[data-help-lang]').forEach(el => el.hidden = el.dataset.helpLang !== fields.language.value);
-		const supported = ['css','html','text','js','php'].includes(fields.language.value);
+		const supported = ['css','html','text'].includes(fields.language.value);
 		document.getElementById('st-offline-help').hidden = supported;
 		document.getElementById('st-publication-help').hidden = !supported;
 		const previewButton=document.getElementById('st-preview');
@@ -534,7 +516,7 @@ function startSnippetEditor() {
 	window.snipTidyRuleCheck = async () => { clearTimeout(ruleTimer); return checkRules(); };
 	function queueRules() {
 		clearTimeout(ruleTimer); ++ruleGeneration;
-		if (fields.language.value !== 'xml') ruleTimer = setTimeout(()=>checkRules().catch(()=>{}),350);
+		ruleTimer = setTimeout(()=>checkRules().catch(()=>{}),350);
 	}
 	form.addEventListener('input',e=>{if(e.target.closest('.st-placement')) queueRules();});
 	const summary = document.createElement('p');
@@ -557,7 +539,6 @@ function startSnippetEditor() {
 			chip.append(glyph, caption, document.createTextNode(value));
 			summary.append(chip);
 		};
-		if (fields.language.value === 'xml') return add('Status','edit','Draft only');
 		add('Insert At','location-alt',label(fields.position));
 		add('Show On','admin-site',label(fields.target) + (fields.target.value === 'single' && fields.page_id.value ? ' #' + fields.page_id.value : ''));
 		add('Audience','groups',label(fields.audience));
@@ -690,7 +671,7 @@ function startSnippetEditor() {
 	const request = async (revision, trigger = null) => {
 		offer.replaceChildren();
 		if (document.getElementById('st-lifecycle').dataset.locked==='1' || form.inert || form.querySelector('section').inert || busy) return;
-		if (!revision && fields.language.value !== 'xml' && fields.position.value==='after_paragraph' && !/^[1-9]\d{0,2}$/.test(fields.paragraph.value)) {
+		if (!revision && fields.position.value==='after_paragraph' && !/^[1-9]\d{0,2}$/.test(fields.paragraph.value)) {
 			fields.paragraph.setAttribute('aria-invalid','true');
 			document.getElementById('st-paragraph-note').textContent='Enter a paragraph number from 1 to 999.';
 			fields.paragraph.focus();
@@ -704,10 +685,9 @@ function startSnippetEditor() {
 		data.set('source', editor ? editor.getValue() : fields.source.value);
 		// SnipTidy beta.1 (L-3): the dialog title follows the button that opened it.
 		const copyLive = Boolean(revision && trigger && trigger.hasAttribute('data-copy-live'));
-		const checkedPhp = Boolean(revision && trigger && trigger.closest('.st-php-check'));
 		if (revision) {
 			const number=versions.querySelector('[data-rev="'+revision+'"]')?.dataset.number || '';
-			const choice = await restoreChoice((copyLive ? 'Copy Live' : checkedPhp ? 'Restore Checked PHP' : 'Restore') + (number?' v'+number:'') + ' as Draft');
+			const choice = await restoreChoice((copyLive ? 'Copy Live' : 'Restore') + (number?' v'+number:'') + ' as Draft');
 			if (!choice || choice === 'cancel') return;
 			data.set('revision_id', revision);
 			data.set('code_only', choice === 'code' ? '1' : '0');

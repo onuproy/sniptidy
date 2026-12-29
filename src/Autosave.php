@@ -106,7 +106,7 @@ final class Autosave {
 				$source = $input['source'] ?? null;
 				$title  = $input['title'] ?? null;
 				$lang   = $input['language'] ?? null;
-				if ( ! is_string( $title ) || ! preg_match( '/^.{0,190}$/usD', $title ) || ! is_string( $source ) || strlen( $source ) > 262144 || ! preg_match( '//u', $source ) || ! in_array( $lang, array( 'php', 'css', 'xml', 'text', 'html', 'js' ), true ) ) {
+				if ( ! is_string( $title ) || ! preg_match( '/^.{0,190}$/usD', $title ) || ! is_string( $source ) || strlen( $source ) > 262144 || ! preg_match( '//u', $source ) || ! in_array( $lang, Runtime::LANGUAGES, true ) ) {
 					return $invalid;
 				}
 				$data = compact( 'id', 'version', 'source', 'title' );

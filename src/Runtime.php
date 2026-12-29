@@ -22,16 +22,18 @@ final class Runtime {
 			|| wp_is_recovery_mode() || (bool) get_option( self::OPTION, false );
 	}
 
+	/** SnipTidy Lite: the only snippet types. PHP, JavaScript and XML were removed for WordPress.org. */
+	public const LANGUAGES = array( 'css', 'html', 'text' );
+
 	public static function validate( string $language, string $source ): true|\WP_Error {
+		if ( ! in_array( $language, self::LANGUAGES, true ) ) {
+			return new \WP_Error( 'sniptidy_unsupported', __( 'SnipTidy supports CSS, HTML and plain text snippets only. Nothing was published.', 'sniptidy' ), array( 'status' => 422 ) );
+		}
 		if ( '' === trim( $source, " \t\n\r\f\v" ) ) {
 			return new \WP_Error( 'sniptidy_empty', __( 'This draft is empty. Add code to preview or activate it. Turn off Live Output to remove an earlier version.', 'sniptidy' ), array( 'status' => 422 ) );
 		}
 		if ( strlen( $source ) > 262144 || ! preg_match( '//u', $source ) ) {
 			return new \WP_Error( 'sniptidy_empty', __( 'Enter valid UTF-8 content up to 256 KiB.', 'sniptidy' ), array( 'status' => 422 ) );
-		}
-		if ( 'js' === $language ) {
-			$actions = DomActions::parse( $source );
-			return is_wp_error( $actions ) ? $actions : true;
 		}
 		if ( 'text' === $language ) {
 			return true;
@@ -40,14 +42,10 @@ final class Runtime {
 			$line = 1 + substr_count( strstr( $source, '<?', true ), "\n" );
 			return new \WP_Error( 'sniptidy_html_php', sprintf( 
 			/* translators: Source line number. */
-			__( 'Line %d contains PHP in HTML. Select PHP or remove the PHP tags. Nothing was published.', 'sniptidy' ), $line ), array( 'status' => 422, 'line' => $line ) );
+			__( 'Line %d contains PHP tags. Remove them. Nothing was published.', 'sniptidy' ), $line ), array( 'status' => 422, 'line' => $line ) );
 		}
 		if ( 'html' === $language ) {
 			return self::markup( $source );
-		}
-		if ( 'php' === $language ) {
-			$result = PhpOutput::compile( $source );
-			return is_wp_error( $result ) ? $result : true;
 		}
 		if ( 'css' === $language ) {
 			$line = 1;
@@ -384,10 +382,6 @@ final class Runtime {
 	}
 
 	public static function formatted( string $language, string $source ): string {
-		if ( 'php' === $language ) {
-			$html = PhpOutput::compile( $source );
-			return is_wp_error( $html ) ? '' : $html;
-		}
 		if ( 'text' === $language ) {
 			return nl2br( esc_html( str_replace( '&', '&amp;', $source ) ), false );
 		}
@@ -443,20 +437,6 @@ final class Runtime {
 
 	public static function output( object $row ): ?string {
 		try {
-			if ('php'===$row->language && isset($row->id)) {
-				// Do not share output affected by request-specific filters.
-				if ( has_filter( 'esc_html' ) || has_filter( 'home_url' ) || has_filter( 'option_blogname' ) ) {
-					return self::formatted( 'php', $row->source );
-				}
-				// SnipTidy beta.1 (E3): wp_json_encode instead of serialize for the cache key.
-				$key = hash( 'sha256', (string) wp_json_encode( array( 'text-v1', get_current_blog_id(), $row->id, $row->source, get_bloginfo('name'), home_url(), get_locale() ) ) );
-				$value = wp_cache_get( $key, 'sniptidy_php' );
-				if ( ! is_string( $value ) ) {
-					$value = self::formatted( 'php', $row->source );
-					wp_cache_set( $key, $value, 'sniptidy_php', 300 );
-				}
-				return $value;
-			}
 			// SnipTidy beta.1 (PERF-02): revisions are immutable, so the filtered HTML/text of a revision can be
 			// reused across requests. Keyed by revision, source hash and validator version. Cached for one week.
 			if ( isset( $row->id ) && in_array( $row->language, array( 'html', 'text' ), true ) ) {
@@ -500,6 +480,10 @@ final class Runtime {
 		);
 		$styles = array();
 		foreach ( $rows ?: array() as $row ) {
+			// SnipTidy Lite: rows saved by an older build in a removed language are skipped, not paused.
+			if ( ! in_array( $row->language, self::LANGUAGES, true ) ) {
+				continue;
+			}
 			$rules = self::checked_rules( $row, false );
 			if ( ! $rules ) {
 				continue;
@@ -507,21 +491,6 @@ final class Runtime {
 			$handle = 'sniptidy-' . (int) $row->snippet_id;
 			$revision = (int) $row->id;
 			$query = self::media( $rules['device'] );
-			if ( 'js' === $row->language ) {
-				$actions = DomActions::parse( $row->source );
-				if ( is_array( $actions ) ) {
-					add_action( 'body' === $rules['position'] ? 'wp_body_open' : 'wp_footer', static function () use ( $actions, $query, $row ) {
-						if ( ! self::emergency() ) {
-							try {
-								DomActions::script( $actions, $query, '', true );
-							} catch ( \Throwable ) {
-								Recovery::fail( $row, 'runtime_error' );
-							}
-						}
-					} );
-				}
-				continue;
-			}
 			if ( 'css' === $row->language ) {
 				$compact = self::compact_css( $row->source );
 				$css = $query ? '@media ' . $query . ' {' . $compact . '}' : $compact;

@@ -1,36 +1,35 @@
 === SnipTidy ===
 Contributors: onuproy01
-Tags: snippets, custom css, header footer, html, code
+Tags: custom css, header footer, notice bar, html, revisions
 Requires at least: 6.8
 Tested up to: 7.2
 Requires PHP: 8.2
-Stable tag: 0.1.0
+Stable tag: 0.2.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
-Add CSS, HTML and text snippets without the risk. Drafts, private preview, version history, smart placement and a one-click Emergency Stop.
+Custom CSS and safe HTML blocks with drafts, private preview, version history, placement rules and a one-click Emergency Stop.
 
 == Description ==
 
-**Small site changes should not break your site.** SnipTidy gives you one tidy place for the little things every WordPress site needs: a style fix, a notice bar, a video embed, a line in the footer. Every change starts as a draft. It is checked before it can go live. And every version is kept, so you can always go back.
+**Small site changes should not break your site.** SnipTidy gives you one tidy place for the small style and content changes every WordPress site needs: a style fix, a notice bar, a video embed, a line in the footer. Every change starts as a draft. It is checked before it can go live. And every version is kept, so you can always go back.
+
+SnipTidy does not run PHP or JavaScript. It only adds styles, filtered HTML and plain text to your pages.
 
 = Why SnipTidy =
 
-* **Safe by design.** SnipTidy never runs the code you type as PHP or JavaScript. Every snippet is checked against a strict allow-list before it can be published.
+* **Safe by design.** No PHP, no JavaScript. CSS is checked against a strict allow-list, HTML is filtered with wp_kses, and plain text is escaped.
 * **Draft first, publish later.** Saving never touches your live site. Visitors keep seeing the live version until you publish.
 * **Every version kept.** Compare any two versions line by line and restore an old one in one click.
-* **One-click Emergency Stop.** Pause every snippet on the site at once, from any SnipTidy screen or the Dashboard.
-* **Automatic recovery.** If published output fails on the server, SnipTidy restores the last working version or pauses that snippet, and logs it.
+* **One-click Emergency Stop.** Pause every item on the site at once, from any SnipTidy screen or the Dashboard.
+* **Automatic recovery.** If published output fails on the server, SnipTidy restores the last working version or pauses that item, and logs it.
 * **Built for WordPress.** Native admin look, works with block and classic themes, clears LiteSpeed Cache for you, and is fully translatable.
 
-= Snippet types =
+= What you can add =
 
 * **CSS** – modern CSS with media queries, custom properties, grid, flexbox, animations and @font-face. Risky rules such as @import, script breakouts and expressions are blocked.
-* **HTML** – content markup, images, tables, YouTube and Vimeo embeds. Scripts and event handlers are never allowed.
-* **Plain text** – shown exactly as written.
-* **PHP text output** – a small, safe interpreter for simple dynamic text such as the site name or a copyright line. Your PHP is read, never executed.
-* **JavaScript DOM actions** – simple page changes such as setting text, toggling a class or changing a colour, one action per line. Your lines become data for a fixed, built-in script.
-* **XML** – draft-only storage with syntax checks.
+* **HTML** – content markup, images, tables, YouTube and Vimeo embeds, filtered with the WordPress allowed-HTML list. Scripts, event handlers and PHP tags are never allowed.
+* **Plain text** – shown exactly as written, always escaped.
 
 = A smart editor =
 
@@ -70,20 +69,9 @@ Add CSS, HTML and text snippets without the risk. Drafts, private preview, versi
 * **Recovery Log** lists every automatic restore or pause.
 * Archive and Trash keep old snippets out of the way without losing them.
 
-= Coming next =
-
-SnipTidy 1.0 focuses on safe snippets. These are planned for later versions:
-
-* Advanced PHP snippets for hooks and functions, with error protection.
-* Advanced JavaScript beyond DOM actions.
-* More HTML elements and CSS features.
-* More conditional logic rules, such as user role, URL and post category.
-
-Have an idea? Post it in the support forum.
-
 = Who can use it =
 
-Only administrators who can edit plugins (`manage_options` and `edit_plugins`) can create, edit or publish snippets. Publishing CSS also needs the `edit_css` or `unfiltered_html` capability. If your site sets `DISALLOW_FILE_EDIT`, SnipTidy shows a notice and editing is disabled.
+Only administrators who can edit plugins (`manage_options` and `edit_plugins`) can create, edit or publish items. Publishing CSS also needs the `edit_css` or `unfiltered_html` capability. If your site sets `DISALLOW_FILE_EDIT`, SnipTidy shows a notice and editing is disabled.
 
 = Privacy =
 
@@ -98,9 +86,13 @@ SnipTidy itself does not contact any external service, does not track you and do
 
 == Frequently Asked Questions ==
 
-= Does SnipTidy run my PHP or JavaScript code? =
+= Can I add PHP or JavaScript? =
 
-No. SnipTidy never executes code you type. "PHP text output" snippets are read by a small built-in interpreter that only understands echo, print, quoted text, simple variables and a few text functions, and the result is always escaped. "DOM actions" are converted to data and run by a fixed script that ships with the plugin. If you need to run real PHP hooks or custom JavaScript, use a plugin built for that purpose.
+No. SnipTidy only outputs CSS, filtered HTML and escaped plain text. Script tags, event handlers and PHP tags are rejected before anything is published.
+
+= I used an earlier version with PHP or JavaScript items. What happens to them? =
+
+They stay in your library, marked "Unsupported", and they are no longer added to your pages. You can copy their content or move them to Trash.
 
 = Does saving a draft change my live site? =
 
@@ -140,9 +132,12 @@ Every minified file ships with its readable source in the assets folder. editor.
 
 == Changelog ==
 
+= 0.2.0 =
+* PHP text output, JavaScript DOM actions and XML were removed. SnipTidy now handles CSS, HTML and plain text only.
+* Items saved in a removed type are kept, marked "Unsupported" and no longer shown on the site.
+
 = 0.1.0 =
-* First public release.
-* CSS, HTML, plain text, PHP text output, JavaScript DOM actions and XML (draft only) snippets.
+* First release on GitHub.
 * Drafts, private preview at desktop, tablet and mobile size, and full version history with line-by-line compare.
 * Placement rules, page conditions, schedules, folders and tags.
 * Automatic recovery, Emergency Stop and a Recovery Log.
@@ -150,5 +145,5 @@ Every minified file ships with its readable source in the assets folder. editor.
 
 == Upgrade Notice ==
 
-= 0.1.0 =
-First public release.
+= 0.2.0 =
+PHP, JavaScript and XML items are no longer output. CSS, HTML and plain text work as before.

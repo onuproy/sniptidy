@@ -71,29 +71,6 @@ final class Storage {
 		return $row['placement'] ? $row : self::failure();
 	}
 
-	public static function php_checkpoint( int $id, int $before ): ?array {
-		global $wpdb;
-		$table = $wpdb->prefix . 'sniptidy_revisions';
-		$checked = $wpdb->get_row( $wpdb->prepare(
-			"SELECT id, revision_no FROM %i WHERE snippet_id = %d AND language = 'php'
-			AND validation_state = 'php_checked' AND revision_no < %d ORDER BY revision_no DESC LIMIT 1",
-			$table, $id, $before
-		), ARRAY_A );
-		// Inspect at most three newer legacy drafts without modifying their history.
-		$legacy = $wpdb->get_results( $wpdb->prepare(
-			"SELECT id, revision_no, source FROM %i WHERE snippet_id = %d AND language = 'php'
-			AND validation_state = 'pending' AND revision_no < %d AND revision_no > %d ORDER BY revision_no DESC LIMIT 3",
-			$table, $id, $before, $checked['revision_no'] ?? 0
-		), ARRAY_A );
-		foreach ( $legacy ?: array() as $row ) {
-			if ( ! Diagnostics::issues( 'php', $row['source'] ) ) {
-				unset( $row['source'] );
-				return $row;
-			}
-		}
-		return $checked;
-	}
-
 	public static function restore( int $id, int $version, int $revision_id, bool $code_only = false ): array|WP_Error {
 		global $wpdb;
 		$revision = $wpdb->get_row(
@@ -126,6 +103,10 @@ final class Storage {
 	}
 
 	private static function write( int $id, int $version, string $title, string $language, string $source, string $action, array $placement, int $from=0, int $number=0 ): array|WP_Error {
+		// SnipTidy Lite: nothing can be saved or restored in a removed type (PHP, JavaScript, XML).
+		if ( ! in_array( $language, Runtime::LANGUAGES, true ) ) {
+			return new WP_Error( 'sniptidy_language', __( 'SnipTidy supports CSS, HTML and plain text only.', 'sniptidy' ), array( 'status' => 400, 'field' => 'language' ) );
+		}
 		$raw = $placement;
 		$placement = Placement::parse( $placement, $language );
 		if ( ! $placement ) {
@@ -137,11 +118,8 @@ final class Storage {
 		if ( ! $actor ) {
 			return new WP_Error( 'sniptidy_denied', __( 'Sign in to save.', 'sniptidy' ), array( 'status' => 403 ) );
 		}
-		// Keep every draft, including invalid PHP. Never parse it inside a write lock.
+		// Keep every draft, including invalid code. Never parse it inside a write lock.
 		$state = 'pending';
-		if ( 'php' === $language ) {
-			$state = Diagnostics::issues( 'php', $source ) ? 'php_issue' : 'php_checked';
-		}
 		if ( false === $wpdb->query( 'START TRANSACTION' ) ) {
 			return self::failure();
 		}

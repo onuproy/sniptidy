@@ -236,8 +236,6 @@
 .st-editor-head .st-fields { flex:1 1 400px; gap:12px; grid-template-columns:minmax(0,1fr) 130px; }
 .st-editor-head .st-fields label:first-child { min-width:0; }
 .st-app .st-editor-head .st-fields input { font-size:16px; font-weight:500; letter-spacing:normal; color:#10253d; }
-.st-app .st-php-check { flex-basis:100%; padding:12px; background:#eef5fb; border-radius:8px; color:#19354c; overflow-wrap:anywhere; }
-.st-app .st-php-check button { display:block; margin-top:10px; white-space:normal; }
 #st-dom-help code { display:block; white-space:pre-wrap; overflow-wrap:anywhere; }
 #st-dom-help[hidden] { display:none; }
 .st-app .st-lang {
@@ -594,7 +592,6 @@ dialog.st-restore h2,dialog.st-restore p{flex:1 0 100%;margin:0 0 8px}dialog.st-
 /* SnipTidy beta.1 (L-2): the current draft row has nothing to restore. The button stays in the DOM for Compare. */
 .st-app .st-history-row .st-current-marker ~ .button[data-rev]{display:none}
 /* SnipTidy beta.1 (L-12): saved PHP draft with an error. */
-.st-app .st-php-check.st-php-error{background:#fdf0f0;border-inline-start:4px solid #b32d2e;color:#5c1717}
 /* SnipTidy beta.1 (M-2): icon and label spacing in the Emergency Stop button. */
 .st-recovery [data-st-stop] .dashicons{margin-inline-end:6px;vertical-align:middle}
 /* SnipTidy beta.1 (L-4): switches look paused while Emergency Stop is on. */

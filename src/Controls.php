@@ -125,7 +125,7 @@ final class Controls {
 			if ( $blank && $changed && 'active' === $status ) {
 				printf( '<button type="button" class="button" data-st-change="activate" data-id="%d" data-version="%d">%s</button> ', (int) $id, (int) $version, esc_html__( 'Publish Draft', 'sniptidy' ) );
 			}
-			if ( !$invalid && ! $blank && $changed && ! Runtime::emergency() && in_array( $language, array( 'css', 'html', 'text', 'js', 'php' ), true ) ) {
+			if ( !$invalid && ! $blank && $changed && ! Runtime::emergency() && in_array( $language, Runtime::LANGUAGES, true ) ) {
 				$actions['activate'] = 'active' === $status ? __( 'Publish Draft', 'sniptidy' ) : __( 'Activate', 'sniptidy' );
 			}
 			if ( $editor && 'active' !== $status && isset( $actions['activate'] ) ) {
@@ -135,7 +135,7 @@ final class Controls {
 				$reason = match ( true ) {
 					'' !== $invalid => $invalid,
 					Runtime::emergency() => __( 'Emergency Stop is on. Resume output before activating.', 'sniptidy' ),
-					'xml' === $language => __( 'XML is draft-only.', 'sniptidy' ),
+					! in_array( (string) $language, Runtime::LANGUAGES, true ) => __( 'This snippet type is no longer supported. Copy its content to a CSS, HTML or text snippet.', 'sniptidy' ),
 					$blank => __( 'Add code and save to enable activation.', 'sniptidy' ),
 					default => __( 'Save a draft to enable activation.', 'sniptidy' ),
 				};

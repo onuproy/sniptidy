@@ -94,7 +94,7 @@ final class Transfer {
 			|| sanitize_text_field( $data['title'] ) !== $data['title'] ) {
 			return self::bad( 'title' );
 		}
-		if ( ! in_array( $data['language'] ?? '', array( 'html','text','php','js','css','xml' ), true ) ) {
+		if ( ! in_array( $data['language'] ?? '', Runtime::LANGUAGES, true ) ) {
 			return self::bad( 'language' );
 		}
 		if (array_key_exists('labels',$data)) {

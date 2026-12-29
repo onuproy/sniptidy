@@ -24,8 +24,8 @@ final class Preview {
 	public static function document( array $input, bool $original = false ): string|\WP_Error {
 		$lang = $input['language'] ?? '';
 		$source = $input['source'] ?? '';
-		if ( ! is_string( $lang ) || ! is_string( $source ) || ! in_array( $lang, array( 'css', 'text', 'html', 'js', 'php' ), true ) ) {
-			return new \WP_Error( 'preview_type', __( 'Preview supports CSS, DOM actions, plain text, supported HTML and limited PHP output.', 'sniptidy' ) );
+		if ( ! is_string( $lang ) || ! is_string( $source ) || ! in_array( $lang, Runtime::LANGUAGES, true ) ) {
+			return new \WP_Error( 'preview_type', __( 'Preview supports CSS, supported HTML and plain text.', 'sniptidy' ) );
 		}
 		$rules = Placement::parse( $input, $lang );
 		if ( ! $rules ) { return Placement::problem( $input, $lang ); }
@@ -67,11 +67,7 @@ final class Preview {
 			return $head . '</head><body>' . $sample . '</body></html>';
 		}
 		$media = Runtime::media( $rules['device'] );
-		if ( 'js' === $lang ) {
-			$nonce = bin2hex( random_bytes( 16 ) );
-			$head = str_replace( 'default-src', "script-src 'nonce-" . $nonce . "'; default-src", $head );
-			$output = DomActions::script( DomActions::parse( $source ), $media, $nonce );
-		} elseif ( 'css' === $lang ) {
+		if ( 'css' === $lang ) {
 			$source = Runtime::compact_css( $source );
 			$output = '<style>' . ( $media ? '@media ' . $media . '{' . $source . '}' : $source ) . '</style>';
 		} else {

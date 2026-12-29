@@ -155,9 +155,7 @@
 			const looksLikeCSS = ['text','html'].includes(draft.language) && /^[^{}<>]+\{[^{}]*:[^{}]*\}/.test(draft.source.trim());
 			status.textContent = looksLikeCSS
 				? __('This looks like CSS. Select CSS in the editor to apply these styles.', 'sniptidy')
-				: draft.language === 'php'
-					? __('Private sample only. Page and audience rules are not simulated. Nothing was published.', 'sniptidy')
-					: __('Private sample · External images and fonts are blocked. Your site is unchanged.', 'sniptidy');
+				: __('Private sample · External images and fonts are blocked. Your site is unchanged.', 'sniptidy');
 			if (draft.position==='after_paragraph' && Number(draft.paragraph)>2) status.textContent='The sample has two paragraphs. Your selected paragraph is outside this preview.';
 			status.className = looksLikeCSS || (draft.position==='after_paragraph' && Number(draft.paragraph)>2) ? 'st-preview-hint' : 'st-preview-caption';
 			const tools = element('div', panel, undefined, 'st-preview-tools');
@@ -172,7 +170,7 @@
 			const wrap = element('div', panel, undefined, 'st-frame-wrap');
 			const frame = document.createElement('iframe');
 			frame.title = __('Isolated draft preview', 'sniptidy');
-			frame.setAttribute('sandbox', draft.language === 'js' ? 'allow-scripts' : '');
+			frame.setAttribute('sandbox', '');
 			frame.referrerPolicy = 'no-referrer';
 			let width = draft.device === 'mobile' ? 390 : draft.device === 'desktop' ? 1200 : 0;
 			let original = false;

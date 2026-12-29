@@ -2,8 +2,8 @@
 /**
  * Plugin Name: SnipTidy
  * Plugin URI: https://github.com/onuproy/sniptidy
- * Description: Safe, versioned CSS, HTML and text snippets with drafts, private preview, placement rules and one-click Emergency Stop.
- * Version: 0.1.0
+ * Description: Custom CSS, safe HTML and plain text with drafts, private preview, placement rules and one-click Emergency Stop.
+ * Version: 0.2.0
  * Author: Onup Roy
  * Author URI: https://onuproy.dev/
  * Requires at least: 6.8
@@ -18,7 +18,7 @@ namespace SnipTidy;
 defined( 'ABSPATH' ) || exit;
 
 // SnipTidy beta.1: one version constant for every asset handle (was hard-coded in 6 places).
-const SNIPTIDY_VERSION = '0.1.0';
+const SNIPTIDY_VERSION = '0.2.0';
 // SnipTidy beta.1: bumped when validation rules change, so cached verdicts and output are rebuilt.
 const SNIPTIDY_VALIDATOR = '2';
 
@@ -44,8 +44,6 @@ require_once __DIR__ . '/src/Conditions.php';
 require_once __DIR__ . '/src/ContentPlacement.php';
 require_once __DIR__ . '/src/Shortcode.php';
 require_once __DIR__ . '/src/Placement.php';
-require_once __DIR__ . '/src/DomActions.php';
-require_once __DIR__ . '/src/PhpOutput.php';
 require_once __DIR__ . '/src/Runtime.php';
 require_once __DIR__ . '/src/Recovery.php';
 Shortcode::register();

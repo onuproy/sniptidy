@@ -25,11 +25,9 @@ final class Library {
 		}
 
 		$languages = array(
+			// SnipTidy Lite: CSS, HTML and plain text only. Rows in a removed type show "Unsupported".
 			'css'  => 'CSS',
-			'php'  => 'PHP',
-			'js'   => 'JavaScript',
 			'html' => 'HTML',
-			'xml'  => 'XML',
 			'text' => __( 'Plain text', 'sniptidy' ),
 		);
 		// Read-only filters. No state changes.
@@ -202,11 +200,11 @@ final class Library {
 								</span>
 							</a><?php if ( ! $locked ) { Organize::row( (int) $item->id ); Transfer::buttons( (int) $item->id ); } ?>
 						</th>
-						<td><span class="st-lang" data-language="<?php echo esc_attr( $item->language ); ?>" title="<?php echo esc_attr( $languages[ $item->language ] ?? '—' ); ?>"><?php echo esc_html( isset( $languages[ $item->language ] ) ? $languages[$item->language] : '—' ); ?></span></td>
+						<td><span class="st-lang" data-language="<?php echo esc_attr( $item->language ); ?>" title="<?php echo esc_attr( $languages[ $item->language ] ?? '—' ); ?>"><?php echo esc_html( isset( $languages[ $item->language ] ) ? $languages[$item->language] : __( 'Unsupported', 'sniptidy' ) ); ?></span></td>
 						<td data-label="Placement"><?php $where = json_decode($item->settings_json ?? '{}',true)['position'] ?? '';
-						echo esc_html( 'xml' === $item->language ? 'Draft only' : ('head' === $where ? __( 'Site Head', 'sniptidy' ) : ucwords(str_replace('_',' ',$where))) );
+						echo esc_html( ! isset( $languages[ $item->language ] ) ? __( 'Not shown', 'sniptidy' ) : ('head' === $where ? __( 'Site Head', 'sniptidy' ) : ucwords(str_replace('_',' ',$where))) );
 						if ( 'shortcode' === $where ) : ?><button type="button" class="button" data-copy-embed="<?php echo (int)$item->id; ?>">Copy Shortcode</button><?php endif; ?>
-							<?php if ($rules && $item->language!=='xml') : ?><div class="st-muted"><?php echo esc_html(ucfirst($rules['device']).' screens · '.(array('all'=>'Everyone','logged_in'=>'Logged In','guest'=>'Guests Only')[$rules['audience']] ?? '')); ?></div><?php endif; ?></td>
+							<?php if ($rules && isset( $languages[ $item->language ] )) : ?><div class="st-muted"><?php echo esc_html(ucfirst($rules['device']).' screens · '.(array('all'=>'Everyone','logged_in'=>'Logged In','guest'=>'Guests Only')[$rules['audience']] ?? '')); ?></div><?php endif; ?></td>
 						<td data-label="Status">
 							<span class="st-status st-status-<?php echo esc_attr( $item->status ); ?>"><?php echo esc_html( $tabs[ $item->status ] ); ?></span>
 							<?php if ( 'active' === $item->status && Runtime::emergency() ) : // SnipTidy beta.1 (L-4). ?>
